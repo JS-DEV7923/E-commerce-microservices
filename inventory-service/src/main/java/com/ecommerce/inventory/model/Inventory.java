@@ -1,15 +1,11 @@
-package main.java.com.ecommerce.inventory.model;
-
+package com.ecommerce.inventory.model;
 
 import jakarta.persistence.*;
 
 @Entity
-@Table(
-    name = "inventory",
-    uniqueConstraints = {
+@Table(name = "inventory", uniqueConstraints = {
         @UniqueConstraint(columnNames = "product_id")
-    }
-)
+})
 public class Inventory {
 
     @Id

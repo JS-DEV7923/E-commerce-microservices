@@ -1,4 +1,4 @@
-package main.java.com.ecommerce.inventory.repository;
+package com.ecommerce.inventory.repository;
 
 import com.ecommerce.inventory.model.Inventory;
 import org.springframework.data.jpa.repository.JpaRepository;
