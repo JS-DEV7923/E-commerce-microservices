@@ -4,6 +4,11 @@ import com.ecommerce.inventory.dto.InventoryRequest;
 import com.ecommerce.inventory.model.Inventory;
 import com.ecommerce.inventory.repository.InventoryRepository;
 
+import com.ecommerce.inventory.exception.InventoryNotFoundException;
+import com.ecommerce.inventory.exception.InsufficientStockException;
+
+import org.springframework.transaction.annotation.Transactional;
+
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -39,4 +44,27 @@ public class InventoryService {
 
         return inventoryRepository.save(inventory);
     }
+
+    @Transactional
+    public Inventory reserveStock(Long productId, Integer quantity) {
+
+        if (quantity == null || quantity <= 0) {
+            throw new IllegalArgumentException(
+                    "Reservation quantity must be greater than zero");
+        }
+
+        Inventory inventory = inventoryRepository
+                .findByProductIdForUpdate(productId)
+                .orElseThrow(() -> new InventoryNotFoundException(productId));
+
+        if (inventory.getAvailableQuantity() < quantity) {
+            throw new InsufficientStockException(productId);
+        }
+
+        inventory.setAvailableQuantity(
+                inventory.getAvailableQuantity() - quantity);
+
+        return inventoryRepository.save(inventory);
+    }
+
 }

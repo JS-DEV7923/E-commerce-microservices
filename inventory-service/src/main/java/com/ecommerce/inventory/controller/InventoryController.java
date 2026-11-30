@@ -48,4 +48,14 @@ public class InventoryController {
 
         return ResponseEntity.status(HttpStatus.CREATED).body(inventory);
     }
+
+    @PostMapping("/{productId}/reserve")
+    public ResponseEntity<Inventory> reserveStock(
+            @PathVariable Long productId,
+            @RequestParam Integer quantity) {
+
+        Inventory inventory = inventoryService.reserveStock(productId, quantity);
+
+        return ResponseEntity.ok(inventory);
+    }
 }
