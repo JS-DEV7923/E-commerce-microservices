@@ -67,4 +67,22 @@ public class InventoryService {
         return inventoryRepository.save(inventory);
     }
 
+    @Transactional
+    public Inventory releaseStock(Long productId, Integer quantity) {
+
+        if (quantity == null || quantity <= 0) {
+            throw new IllegalArgumentException(
+                    "Release quantity must be greater than zero");
+        }
+
+        Inventory inventory = inventoryRepository
+                .findByProductIdForUpdate(productId)
+                .orElseThrow(() -> new InventoryNotFoundException(productId));
+
+        inventory.setAvailableQuantity(
+                inventory.getAvailableQuantity() + quantity);
+
+        return inventoryRepository.save(inventory);
+    }
+
 }

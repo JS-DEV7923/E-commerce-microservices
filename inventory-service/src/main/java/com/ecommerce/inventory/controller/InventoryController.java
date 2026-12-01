@@ -5,6 +5,7 @@ import com.ecommerce.inventory.model.Inventory;
 import com.ecommerce.inventory.service.InventoryService;
 
 import jakarta.validation.Valid;
+import com.ecommerce.inventory.dto.ReservationRequest;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -52,9 +53,23 @@ public class InventoryController {
     @PostMapping("/{productId}/reserve")
     public ResponseEntity<Inventory> reserveStock(
             @PathVariable Long productId,
-            @RequestParam Integer quantity) {
+            @Valid @RequestBody ReservationRequest request) {
 
-        Inventory inventory = inventoryService.reserveStock(productId, quantity);
+        Inventory inventory = inventoryService.reserveStock(
+                productId,
+                request.quantity());
+
+        return ResponseEntity.ok(inventory);
+    }
+
+    @PostMapping("/{productId}/release")
+    public ResponseEntity<Inventory> releaseStock(
+            @PathVariable Long productId,
+            @Valid @RequestBody ReservationRequest request) {
+
+        Inventory inventory = inventoryService.releaseStock(
+                productId,
+                request.quantity());
 
         return ResponseEntity.ok(inventory);
     }
