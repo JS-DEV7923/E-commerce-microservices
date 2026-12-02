@@ -30,4 +30,14 @@ public class InventoryClient {
                 .retrieve()
                 .body(InventoryResponse.class);
     }
+
+    public InventoryResponse releaseStock(Long productId, Integer quantity) {
+        ReservationRequest request = new ReservationRequest(quantity);
+
+        return inventoryRestClient.post()
+                .uri("/api/inventory/{productId}/release", productId)
+                .body(request)
+                .retrieve()
+                .body(InventoryResponse.class);
+    }
 }
