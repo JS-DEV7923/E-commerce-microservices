@@ -55,11 +55,8 @@ public class InventoryController {
             @PathVariable Long productId,
             @Valid @RequestBody ReservationRequest request) {
 
-        Inventory inventory = inventoryService.reserveStock(
-                productId,
-                request.quantity());
-
-        return ResponseEntity.ok(inventory);
+        return ResponseEntity.ok(
+                inventoryService.reserveStock(productId, request));
     }
 
     @PostMapping("/{productId}/release")
@@ -67,10 +64,7 @@ public class InventoryController {
             @PathVariable Long productId,
             @Valid @RequestBody ReservationRequest request) {
 
-        Inventory inventory = inventoryService.releaseStock(
-                productId,
-                request.quantity());
-
-        return ResponseEntity.ok(inventory);
+        return ResponseEntity.ok(
+                inventoryService.releaseStock(productId, request));
     }
 }

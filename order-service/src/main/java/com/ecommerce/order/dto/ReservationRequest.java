@@ -1,4 +1,11 @@
-package com.ecommerce.order.dto;
+package com.ecommerce.inventory.dto;
 
-public record ReservationRequest(Integer quantity) {
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+
+import java.util.UUID;
+
+public record ReservationRequest(
+        @NotNull UUID reservationId,
+        @NotNull @Positive Integer quantity) {
 }

@@ -13,6 +13,7 @@ import com.ecommerce.order.repository.OrderRepository;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.util.UUID;
 
 @Service
 public class OrderService {
@@ -36,9 +37,12 @@ public class OrderService {
                 // Step 1: Fetch product details
                 ProductResponse product = productClient.getProductById(request.productId());
 
+                UUID reservationId = UUID.randomUUID();
+
                 // Step 2: Reserve inventory
                 inventoryClient.reserveStock(
                                 request.productId(),
+                                reservationId,
                                 request.quantity());
 
                 // Step 3: Construct the order
@@ -62,6 +66,7 @@ public class OrderService {
                         try {
                                 inventoryClient.releaseStock(
                                                 request.productId(),
+                                                reservationId,
                                                 request.quantity());
 
                         } catch (RuntimeException compensationException) {
