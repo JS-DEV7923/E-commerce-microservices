@@ -4,9 +4,10 @@ import com.ecommerce.inventory.dto.InventoryRequest;
 import com.ecommerce.inventory.model.Inventory;
 import com.ecommerce.inventory.repository.InventoryRepository;
 
-import main.java.com.ecommerce.order.model.Reservation;
-import main.java.com.ecommerce.order.model.ReservationStatus;
-import main.java.com.ecommerce.order.repository.ReservationRepository;
+import com.ecommerce.inventory.model.Reservation;
+import com.ecommerce.inventory.model.ReservationStatus;
+import com.ecommerce.inventory.repository.ReservationRepository;
+import com.ecommerce.inventory.dto.ReservationRequest;
 
 import com.ecommerce.inventory.exception.InventoryNotFoundException;
 import com.ecommerce.inventory.exception.InsufficientStockException;
@@ -92,7 +93,7 @@ public class InventoryService {
 
         // Check stock availability
         if (inventory.getAvailableQuantity() < request.quantity()) {
-            throw new InsufficientStockException();
+            throw new InsufficientStockException(inventory.getProductId());
         }
 
         // Deduct stock

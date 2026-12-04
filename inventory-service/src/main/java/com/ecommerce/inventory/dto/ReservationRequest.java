@@ -1,4 +1,4 @@
-package com.ecommerce.order.dto;
+package com.ecommerce.inventory.dto;
 
 import java.util.UUID;
 
