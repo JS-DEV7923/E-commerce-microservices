@@ -31,6 +31,9 @@ public class Order {
     @Column(nullable = false)
     private OrderStatus status;
 
+    @Column(name = "idempotency_key", nullable = false, unique = true)
+    private String idempotencyKey;
+
     public Order() {
     }
 
@@ -39,12 +42,15 @@ public class Order {
             String productName,
             BigDecimal unitPrice,
             Integer quantity,
-            BigDecimal totalPrice) {
+            BigDecimal totalPrice,
+            String idempotencyKey) {
+
         this.productId = productId;
         this.productName = productName;
         this.unitPrice = unitPrice;
         this.quantity = quantity;
         this.totalPrice = totalPrice;
+        this.idempotencyKey = idempotencyKey;
         this.status = OrderStatus.PENDING;
     }
 
@@ -78,5 +84,9 @@ public class Order {
 
     public void setStatus(OrderStatus status) {
         this.status = status;
+    }
+
+    public String getIdempotencyKey() {
+        return idempotencyKey;
     }
 }
