@@ -3,20 +3,29 @@ package com.ecommerce.order.service;
 import com.ecommerce.order.model.IdempotencyRecord;
 import com.ecommerce.order.repository.IdempotencyRepository;
 
+import com.ecommerce.order.model.IdempotencyStatus;
+import com.ecommerce.order.repository.OrderRepository;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 import java.util.UUID;
 
+import com.ecommerce.order.model.Order;
+
 @Service
 public class IdempotencyService {
 
     private final IdempotencyRepository idempotencyRepository;
+    private final OrderRepository orderRepository;
 
     public IdempotencyService(
-            IdempotencyRepository idempotencyRepository) {
+            IdempotencyRepository idempotencyRepository,
+            OrderRepository orderRepository) {
+
         this.idempotencyRepository = idempotencyRepository;
+        this.orderRepository = orderRepository;
     }
 
     @Transactional
@@ -60,5 +69,20 @@ public class IdempotencyService {
 
         record.setStatus(
                 com.ecommerce.order.model.IdempotencyStatus.FAILED);
+    }
+
+    @Transactional
+    public Order completeOrder(Long recordId, Order order) {
+
+        Order savedOrder = orderRepository.save(order);
+
+        IdempotencyRecord record = idempotencyRepository
+                .findById(recordId)
+                .orElseThrow();
+
+        record.setOrderId(savedOrder.getId());
+        record.setStatus(IdempotencyStatus.COMPLETED);
+
+        return savedOrder;
     }
 }

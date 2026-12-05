@@ -11,6 +11,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import org.springframework.web.bind.annotation.RequestHeader;
+
+import org.springframework.web.server.ResponseStatusException;
+
 import java.util.List;
 
 @RestController
@@ -30,13 +34,18 @@ public class OrderController {
 
     @PostMapping
     public ResponseEntity<Order> createOrder(
+            @RequestHeader("Idempotency-Key") String idempotencyKey,
             @Valid @RequestBody OrderRequest request) {
 
-        Order order = orderService.createOrder(request);
+        if (idempotencyKey.isBlank() || idempotencyKey.length() > 255) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Idempotency-Key must contain between 1 and 255 characters.");
+        }
 
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(order);
+        Order order = orderService.createOrder(request, idempotencyKey);
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(order);
     }
 
     @GetMapping

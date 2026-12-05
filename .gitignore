@@ -1,0 +1,4 @@
+logs/
+scripts/
+start-all.sh
+stop-all.sh
