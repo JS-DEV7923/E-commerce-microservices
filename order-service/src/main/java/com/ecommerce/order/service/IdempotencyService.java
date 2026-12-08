@@ -9,6 +9,7 @@ import com.ecommerce.order.repository.OrderRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -19,6 +20,26 @@ public class IdempotencyService {
 
     private final IdempotencyRepository idempotencyRepository;
     private final OrderRepository orderRepository;
+
+    private IdempotencyRecord getRecord(Long recordId) {
+
+        return idempotencyRepository.findById(recordId)
+                .orElseThrow(() -> new RuntimeException(
+                        "Idempotency record not found: " + recordId));
+    }
+
+    private void requireStatus(
+            IdempotencyRecord record,
+            IdempotencyStatus expectedStatus) {
+
+        if (record.getStatus() != expectedStatus) {
+            throw new IllegalStateException(
+                    "Invalid Saga transition. Expected: "
+                            + expectedStatus
+                            + ", Current: "
+                            + record.getStatus());
+        }
+    }
 
     public IdempotencyService(
             IdempotencyRepository idempotencyRepository,
@@ -51,39 +72,88 @@ public class IdempotencyService {
     }
 
     @Transactional
-    public void markCompleted(Long recordId, Long orderId) {
-        IdempotencyRecord record = idempotencyRepository.findById(recordId)
-                .orElseThrow();
-
-        record.setOrderId(orderId);
-        record.setStatus(
-                com.ecommerce.order.model.IdempotencyStatus.COMPLETED);
-    }
-
-    @Transactional
     public void markFailed(Long recordId) {
 
-        IdempotencyRecord record = idempotencyRepository
-                .findById(recordId)
-                .orElseThrow();
+        IdempotencyRecord record = getRecord(recordId);
 
-        if (record.getStatus() == IdempotencyStatus.PROCESSING) {
-            record.setStatus(IdempotencyStatus.FAILED);
+        if (record.getStatus() != IdempotencyStatus.PROCESSING
+                && record.getStatus() != IdempotencyStatus.RESERVATION_PENDING) {
+
+            throw new IllegalStateException(
+                    "Cannot mark workflow as FAILED from status: "
+                            + record.getStatus());
         }
+
+        record.setStatus(IdempotencyStatus.FAILED);
     }
 
     @Transactional
     public Order completeOrder(Long recordId, Order order) {
 
-        Order savedOrder = orderRepository.save(order);
+        IdempotencyRecord record = getRecord(recordId);
 
-        IdempotencyRecord record = idempotencyRepository
-                .findById(recordId)
-                .orElseThrow();
+        requireStatus(record, IdempotencyStatus.INVENTORY_RESERVED);
+
+        Order savedOrder = orderRepository.save(order);
 
         record.setOrderId(savedOrder.getId());
         record.setStatus(IdempotencyStatus.COMPLETED);
 
         return savedOrder;
     }
+
+    @Transactional
+    public void saveProductSnapshot(
+            Long recordId,
+            String productName,
+            BigDecimal unitPrice) {
+
+        IdempotencyRecord record = getRecord(recordId);
+
+        requireStatus(record, IdempotencyStatus.PROCESSING);
+
+        record.setProductName(productName);
+        record.setUnitPrice(unitPrice);
+    }
+
+    @Transactional
+    public void markReservationPending(Long recordId) {
+
+        IdempotencyRecord record = getRecord(recordId);
+
+        requireStatus(record, IdempotencyStatus.PROCESSING);
+
+        record.setStatus(IdempotencyStatus.RESERVATION_PENDING);
+    }
+
+    @Transactional
+    public void markInventoryReserved(Long recordId) {
+
+        IdempotencyRecord record = getRecord(recordId);
+
+        requireStatus(record, IdempotencyStatus.RESERVATION_PENDING);
+
+        record.setStatus(IdempotencyStatus.INVENTORY_RESERVED);
+    }
+
+    @Transactional
+    public void markCompensationPending(Long recordId) {
+
+        IdempotencyRecord record = getRecord(recordId);
+
+        requireStatus(record, IdempotencyStatus.INVENTORY_RESERVED);
+
+        record.setStatus(IdempotencyStatus.COMPENSATION_PENDING);
+    }
+
+    @Transactional
+    public void markCompensated(Long recordId) {
+
+        IdempotencyRecord record = getRecord(recordId);
+
+        requireStatus(record, IdempotencyStatus.COMPENSATION_PENDING);
+
+        record.setStatus(IdempotencyStatus.COMPENSATED);
+    }
+
 }
