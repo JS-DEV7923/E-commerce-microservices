@@ -1,8 +1,19 @@
 package com.ecommerce.order.model;
 
 public enum IdempotencyStatus {
+
     PROCESSING,
+
+    RESERVATION_PENDING,
+
+    INVENTORY_RESERVED,
+
+    COMPENSATION_PENDING,
+
+    COMPENSATED,
+
     COMPLETED,
+
     FAILED
 }
 

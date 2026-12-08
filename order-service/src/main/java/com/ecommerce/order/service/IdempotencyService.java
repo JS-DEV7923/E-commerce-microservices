@@ -31,12 +31,16 @@ public class IdempotencyService {
     @Transactional
     public IdempotencyRecord claim(
             String key,
-            String requestHash) {
+            String requestHash,
+            Long productId,
+            Integer quantity) {
 
         IdempotencyRecord record = new IdempotencyRecord(
                 key,
                 requestHash,
-                UUID.randomUUID());
+                UUID.randomUUID(),
+                productId,
+                quantity);
 
         return idempotencyRepository.saveAndFlush(record);
     }

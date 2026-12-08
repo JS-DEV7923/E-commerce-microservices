@@ -47,7 +47,11 @@ public class OrderService {
     boolean newlyClaimed = false;
 
     try {
-      record = idempotencyService.claim(key, requestHash);
+      record = idempotencyService.claim(
+          key,
+          requestHash,
+          request.productId(),
+          request.quantity());
       newlyClaimed = true;
 
     } catch (DataIntegrityViolationException ex) {
