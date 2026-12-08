@@ -33,12 +33,6 @@ public class IdempotencyService {
             String key,
             String requestHash) {
 
-        Optional<IdempotencyRecord> existing = idempotencyRepository.findByIdempotencyKey(key);
-
-        if (existing.isPresent()) {
-            return existing.get();
-        }
-
         IdempotencyRecord record = new IdempotencyRecord(
                 key,
                 requestHash,
@@ -64,11 +58,14 @@ public class IdempotencyService {
 
     @Transactional
     public void markFailed(Long recordId) {
-        IdempotencyRecord record = idempotencyRepository.findById(recordId)
+
+        IdempotencyRecord record = idempotencyRepository
+                .findById(recordId)
                 .orElseThrow();
 
-        record.setStatus(
-                com.ecommerce.order.model.IdempotencyStatus.FAILED);
+        if (record.getStatus() == IdempotencyStatus.PROCESSING) {
+            record.setStatus(IdempotencyStatus.FAILED);
+        }
     }
 
     @Transactional
