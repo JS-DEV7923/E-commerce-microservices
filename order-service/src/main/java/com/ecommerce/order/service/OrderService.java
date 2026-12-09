@@ -199,34 +199,51 @@ public class OrderService {
 
     } catch (RuntimeException orderException) {
 
-      // Step 9: Record compensation intent BEFORE releasing stock
+      IdempotencyRecord latestRecord;
+
+      // First determine whether the database transaction actually committed.
       try {
 
-        idempotencyService.markCompensationPending(record.getId());
+        latestRecord = idempotencyService.findByKey(key)
+            .orElseThrow(() -> new IllegalStateException(
+                "Idempotency record disappeared."));
 
-      } catch (RuntimeException stateException) {
+      } catch (RuntimeException verificationException) {
 
-        orderException.addSuppressed(stateException);
-
-        // Leave INVENTORY_RESERVED for recovery.
+        // Database outcome cannot be established.
+        // Never release inventory blindly.
+        orderException.addSuppressed(verificationException);
         throw orderException;
       }
 
-      // Step 10: Compensate inventory reservation
+      // The transaction may have committed despite the exception.
+      if (latestRecord.getStatus() == IdempotencyStatus.COMPLETED) {
+
+        return orderRepository.findById(latestRecord.getOrderId())
+            .orElseThrow(() -> new IllegalStateException(
+                "Completed order record has no matching order."));
+      }
+
+      // Compensation is safe to attempt only if the durable state
+      // confirms that the order transaction did not complete.
+      if (latestRecord.getStatus() != IdempotencyStatus.INVENTORY_RESERVED) {
+
+        throw orderException;
+      }
+
       try {
+
+        idempotencyService.markCompensationPending(record.getId());
 
         inventoryClient.releaseStock(
             request.productId(),
             record.getReservationId(),
             request.quantity());
 
-        // Step 11: Record successful compensation
         idempotencyService.markCompensated(record.getId());
 
       } catch (RuntimeException compensationException) {
 
-        // Keep COMPENSATION_PENDING.
-        // Recovery can safely retry using the same reservation UUID.
         orderException.addSuppressed(compensationException);
       }
 
