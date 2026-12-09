@@ -10,8 +10,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
+import java.time.LocalDateTime;
+import java.util.List;
 
 import com.ecommerce.order.model.Order;
 
@@ -154,6 +157,20 @@ public class IdempotencyService {
         requireStatus(record, IdempotencyStatus.COMPENSATION_PENDING);
 
         record.setStatus(IdempotencyStatus.COMPENSATED);
+    }
+
+    @Transactional(readOnly = true)
+    public List<IdempotencyRecord> findRecoveryCandidates(
+            LocalDateTime cutoff) {
+
+        return idempotencyRepository
+                .findTop100ByStatusInAndUpdatedAtBeforeOrderByUpdatedAtAsc(
+                        List.of(
+                                IdempotencyStatus.PROCESSING,
+                                IdempotencyStatus.RESERVATION_PENDING,
+                                IdempotencyStatus.INVENTORY_RESERVED,
+                                IdempotencyStatus.COMPENSATION_PENDING),
+                        cutoff);
     }
 
 }
