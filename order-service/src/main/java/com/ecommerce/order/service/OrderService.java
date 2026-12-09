@@ -77,18 +77,48 @@ public class OrderService {
                 "Completed order record has no matching order."));
       }
 
-      if (record.getStatus() == IdempotencyStatus.PROCESSING) {
+      if (record.getStatus() == IdempotencyStatus.PROCESSING
+          || record.getStatus() == IdempotencyStatus.RESERVATION_PENDING
+          || record.getStatus() == IdempotencyStatus.INVENTORY_RESERVED
+          || record.getStatus() == IdempotencyStatus.COMPENSATION_PENDING) {
+
         throw new ResponseStatusException(
             HttpStatus.CONFLICT,
-            "This order request is already being processed.");
+            "This order workflow is in progress or requires recovery. "
+                + "Do not submit it with a new idempotency key.");
       }
 
-      throw new ResponseStatusException(
-          HttpStatus.CONFLICT,
-          "This idempotency key belongs to a failed request. "
-              + "Use a new key to submit a new order.");
+      if (record.getStatus() == IdempotencyStatus.COMPENSATED
+          || record.getStatus() == IdempotencyStatus.FAILED) {
+
+        throw new ResponseStatusException(
+            HttpStatus.CONFLICT,
+            "This order workflow has terminated. "
+                + "Use a new idempotency key to submit another order.");
+      }
     }
 
+    /*
+     * if (!newlyClaimed) {
+     * 
+     * if (record.getStatus() == IdempotencyStatus.COMPLETED) {
+     * return orderRepository.findById(record.getOrderId())
+     * .orElseThrow(() -> new IllegalStateException(
+     * "Completed order record has no matching order."));
+     * }
+     * 
+     * if (record.getStatus() == IdempotencyStatus.PROCESSING) {
+     * throw new ResponseStatusException(
+     * HttpStatus.CONFLICT,
+     * "This order request is already being processed.");
+     * }
+     * 
+     * throw new ResponseStatusException(
+     * HttpStatus.CONFLICT,
+     * "This idempotency key belongs to a failed request. "
+     * + "Use a new key to submit a new order.");
+     * }
+     */
     // Step 5: Execute the new order workflow
     return executeNewOrder(request, key, record);
   }
