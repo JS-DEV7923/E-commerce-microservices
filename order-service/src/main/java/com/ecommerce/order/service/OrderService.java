@@ -98,18 +98,35 @@ public class OrderService {
       String key,
       IdempotencyRecord record) {
 
+    // Step 1: Fetch product details
     ProductResponse product;
 
     try {
       product = productClient.getProductById(request.productId());
 
-    } catch (RuntimeException ex) {
-      idempotencyService.markFailed(record.getId());
+    } catch (RestClientResponseException ex) {
+
+      // A product 4xx response is a definitive rejection.
+      if (ex.getStatusCode().is4xxClientError()) {
+        idempotencyService.markFailed(record.getId());
+      }
+
+      // A 5xx response leaves PROCESSING for later recovery.
       throw ex;
     }
 
-    // Step 6: Reserve inventory using the persisted reservation ID
+    // Step 2: Persist product snapshot
+    idempotencyService.saveProductSnapshot(
+        record.getId(),
+        product.name(),
+        product.price());
+
+    // Step 3: Persist reservation intent BEFORE the REST call
+    idempotencyService.markReservationPending(record.getId());
+
+    // Step 4: Reserve inventory using the original persisted UUID
     try {
+
       inventoryClient.reserveStock(
           request.productId(),
           record.getReservationId(),
@@ -117,26 +134,24 @@ public class OrderService {
 
     } catch (RestClientResponseException ex) {
 
-      // A downstream 4xx response is a definitive rejection
+      // A definitive 4xx rejection means reservation was not completed.
       if (ex.getStatusCode().is4xxClientError()) {
         idempotencyService.markFailed(record.getId());
       }
 
-      // A timeout or server error may have an ambiguous outcome.
-      // Keep PROCESSING so a recovery mechanism can inspect it later.
-      throw ex;
-
-    } catch (RuntimeException ex) {
-
-      // The reservation outcome may be unknown.
-      // Do not blindly retry or mark the record FAILED.
+      // For 5xx, preserve RESERVATION_PENDING.
+      // The reservation might have succeeded despite the error.
       throw ex;
     }
 
-    // Step 7: Construct the order
+    // Step 5: Persist confirmed reservation
+    idempotencyService.markInventoryReserved(record.getId());
+
+    // Step 6: Calculate order amount
     BigDecimal totalPrice = product.price().multiply(
         BigDecimal.valueOf(request.quantity()));
 
+    // Step 7: Construct order
     Order order = new Order(
         product.id(),
         product.name(),
@@ -145,29 +160,47 @@ public class OrderService {
         totalPrice,
         key);
 
-    // Step 8: Persist order and complete idempotency record
+    // Step 8: Persist order and complete Saga atomically
     try {
+
       return idempotencyService.completeOrder(
           record.getId(),
           order);
 
-    } catch (RuntimeException ex) {
+    } catch (RuntimeException orderException) {
 
-      // The reservation was confirmed, so compensate if order saving fails.
+      // Step 9: Record compensation intent BEFORE releasing stock
       try {
+
+        idempotencyService.markCompensationPending(record.getId());
+
+      } catch (RuntimeException stateException) {
+
+        orderException.addSuppressed(stateException);
+
+        // Leave INVENTORY_RESERVED for recovery.
+        throw orderException;
+      }
+
+      // Step 10: Compensate inventory reservation
+      try {
+
         inventoryClient.releaseStock(
             request.productId(),
             record.getReservationId(),
             request.quantity());
 
-        idempotencyService.markFailed(record.getId());
+        // Step 11: Record successful compensation
+        idempotencyService.markCompensated(record.getId());
 
       } catch (RuntimeException compensationException) {
-        ex.addSuppressed(compensationException);
-        // Keep PROCESSING for later recovery.
+
+        // Keep COMPENSATION_PENDING.
+        // Recovery can safely retry using the same reservation UUID.
+        orderException.addSuppressed(compensationException);
       }
 
-      throw ex;
+      throw orderException;
     }
   }
 }
