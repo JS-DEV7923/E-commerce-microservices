@@ -12,6 +12,8 @@ import org.springframework.web.client.RestClient;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 
+import io.github.resilience4j.retry.annotation.Retry;
+
 @Component
 public class InventoryClient {
 
@@ -41,6 +43,7 @@ public class InventoryClient {
         this.inventoryRestClient = inventoryRestClient;
     }
 
+    @Retry(name = "inventoryServiceRetry")
     @CircuitBreaker(name = "inventoryService", fallbackMethod = "reserveStockFallback")
     public InventoryResponse reserveStock(
             Long productId,
@@ -56,6 +59,7 @@ public class InventoryClient {
                 .body(InventoryResponse.class);
     }
 
+    @Retry(name = "inventoryServiceRetry")
     @CircuitBreaker(name = "inventoryService", fallbackMethod = "releaseStockFallback")
     public InventoryResponse releaseStock(
             Long productId,

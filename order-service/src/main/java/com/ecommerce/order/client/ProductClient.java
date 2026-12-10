@@ -10,6 +10,8 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 
+import io.github.resilience4j.retry.annotation.Retry;
+
 @Component
 public class ProductClient {
 
@@ -26,6 +28,7 @@ public class ProductClient {
         this.productRestClient = productRestClient;
     }
 
+    @Retry(name = "productServiceRetry")
     @CircuitBreaker(name = "productService", fallbackMethod = "getProductByIdFallback")
     public ProductResponse getProductById(Long productId) {
 
