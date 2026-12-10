@@ -9,10 +9,31 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
+import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+
 @Component
 public class InventoryClient {
 
     private final RestClient inventoryRestClient;
+
+    private InventoryResponse reserveStockFallback(
+            Long productId,
+            UUID reservationId,
+            Integer quantity,
+            CallNotPermittedException ex) {
+
+        throw ex;
+    }
+
+    private InventoryResponse releaseStockFallback(
+            Long productId,
+            UUID reservationId,
+            Integer quantity,
+            CallNotPermittedException ex) {
+
+        throw ex;
+    }
 
     public InventoryClient(
             @Qualifier("inventoryRestClient") RestClient inventoryRestClient) {
@@ -20,6 +41,7 @@ public class InventoryClient {
         this.inventoryRestClient = inventoryRestClient;
     }
 
+    @CircuitBreaker(name = "inventoryService", fallbackMethod = "reserveStockFallback")
     public InventoryResponse reserveStock(
             Long productId,
             UUID reservationId,
@@ -34,6 +56,7 @@ public class InventoryClient {
                 .body(InventoryResponse.class);
     }
 
+    @CircuitBreaker(name = "inventoryService", fallbackMethod = "releaseStockFallback")
     public InventoryResponse releaseStock(
             Long productId,
             UUID reservationId,

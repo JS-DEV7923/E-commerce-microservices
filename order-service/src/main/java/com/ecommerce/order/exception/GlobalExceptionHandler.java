@@ -12,6 +12,8 @@ import org.springframework.web.client.RestClientResponseException;
 import java.net.SocketTimeoutException;
 import java.time.LocalDateTime;
 
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -67,5 +69,20 @@ public class GlobalExceptionHandler {
         }
 
         return false;
+    }
+
+    @ExceptionHandler(CallNotPermittedException.class)
+    public ResponseEntity<ApiError> handleCircuitBreakerOpen(
+            CallNotPermittedException ex) {
+
+        ApiError error = new ApiError(
+                LocalDateTime.now(),
+                HttpStatus.SERVICE_UNAVAILABLE.value(),
+                "Service Unavailable",
+                "A dependent service is temporarily unavailable.");
+
+        return ResponseEntity
+                .status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(error);
     }
 }
