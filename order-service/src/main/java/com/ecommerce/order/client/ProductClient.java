@@ -12,6 +12,9 @@ import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 
 import io.github.resilience4j.retry.annotation.Retry;
 
+import io.github.resilience4j.bulkhead.annotation.Bulkhead;
+import io.github.resilience4j.bulkhead.Bulkhead;
+
 @Component
 public class ProductClient {
 
@@ -30,7 +33,18 @@ public class ProductClient {
 
     @Retry(name = "productServiceRetry")
     @CircuitBreaker(name = "productService", fallbackMethod = "getProductByIdFallback")
+    @Bulkhead(name = "productService", type = Bulkhead.Type.SEMAPHORE)
     public ProductResponse getProductById(Long productId) {
+        // simulating slow response from product service to test bulkhead concurrency
+        // limiter.
+        /*
+         * try {
+         * Thread.sleep(3000);
+         * } catch (InterruptedException e) {
+         * Thread.currentThread().interrupt();
+         * throw new RuntimeException("Product Service call interrupted", e);
+         * }
+         */
 
         return productRestClient.get()
                 .uri("/api/products/{id}", productId)

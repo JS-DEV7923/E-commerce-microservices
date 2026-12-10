@@ -14,6 +14,8 @@ import java.time.LocalDateTime;
 
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 
+import io.github.resilience4j.bulkhead.BulkheadFullException;
+
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -83,6 +85,20 @@ public class GlobalExceptionHandler {
 
         return ResponseEntity
                 .status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(error);
+    }
+
+    @ExceptionHandler(BulkheadFullException.class)
+    public ResponseEntity<ApiError> handleBulkheadFull(
+            BulkheadFullException ex) {
+
+        ApiError error = new ApiError(
+                LocalDateTime.now(),
+                503,
+                "Service Unavailable",
+                "Too many concurrent requests to a dependent service.");
+
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .body(error);
     }
 }
