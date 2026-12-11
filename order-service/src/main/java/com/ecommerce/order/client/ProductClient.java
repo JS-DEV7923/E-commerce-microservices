@@ -13,8 +13,6 @@ import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import io.github.resilience4j.retry.annotation.Retry;
 
 import io.github.resilience4j.bulkhead.annotation.Bulkhead;
-import io.github.resilience4j.bulkhead.Bulkhead;
-
 import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
 
 @Component
