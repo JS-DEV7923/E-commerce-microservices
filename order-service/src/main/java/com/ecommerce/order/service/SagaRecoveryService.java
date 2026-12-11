@@ -17,6 +17,8 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
+import io.github.resilience4j.ratelimiter.RequestNotPermitted;
+
 @Service
 public class SagaRecoveryService {
 
@@ -99,6 +101,19 @@ public class SagaRecoveryService {
             try {
                 product = productClient.getProductById(
                         record.getProductId());
+
+            } catch (RequestNotPermitted ex) {
+
+                // RateLimiter rejected the call before it reached Product Service.
+                // Preserve PROCESSING and retry in a future recovery cycle.
+
+                log.warn(
+                        "Rate limit prevented product recovery for key {}. "
+                                + "Will retry in a future recovery cycle.",
+                        record.getIdempotencyKey());
+
+                return;
+
             } catch (RestClientResponseException ex) {
 
                 if (ex.getStatusCode().is4xxClientError()) {

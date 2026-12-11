@@ -15,6 +15,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.client.RestClientResponseException;
 
+import io.github.resilience4j.ratelimiter.RequestNotPermitted;
+
 import java.math.BigDecimal;
 
 @Service
@@ -132,7 +134,19 @@ public class OrderService {
     ProductResponse product;
 
     try {
+
       product = productClient.getProductById(request.productId());
+
+    } catch (RequestNotPermitted ex) {
+
+      // RateLimiter rejected the call before reaching Product Service.
+      // Keep PROCESSING so the recovery worker can retry later.
+
+      throw new ResponseStatusException(
+          HttpStatus.TOO_MANY_REQUESTS,
+          "Product Service rate limit exceeded. "
+              + "The order workflow will be retried by recovery.",
+          ex);
 
     } catch (RestClientResponseException ex) {
 

@@ -15,6 +15,8 @@ import io.github.resilience4j.retry.annotation.Retry;
 import io.github.resilience4j.bulkhead.annotation.Bulkhead;
 import io.github.resilience4j.bulkhead.Bulkhead;
 
+import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
+
 @Component
 public class ProductClient {
 
@@ -34,6 +36,7 @@ public class ProductClient {
     @Retry(name = "productServiceRetry")
     @CircuitBreaker(name = "productService", fallbackMethod = "getProductByIdFallback")
     @Bulkhead(name = "productService", type = Bulkhead.Type.SEMAPHORE)
+    @RateLimiter(name = "productServiceRateLimiter")
     public ProductResponse getProductById(Long productId) {
         // simulating slow response from product service to test bulkhead concurrency
         // limiter.

@@ -13,8 +13,8 @@ import java.net.SocketTimeoutException;
 import java.time.LocalDateTime;
 
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
-
 import io.github.resilience4j.bulkhead.BulkheadFullException;
+import io.github.resilience4j.ratelimiter.RequestNotPermitted;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -99,6 +99,20 @@ public class GlobalExceptionHandler {
                 "Too many concurrent requests to a dependent service.");
 
         return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(error);
+    }
+
+    @ExceptionHandler(RequestNotPermitted.class)
+    public ResponseEntity<ApiError> handleRateLimitExceeded(
+            RequestNotPermitted ex) {
+
+        ApiError error = new ApiError(
+                LocalDateTime.now(),
+                429,
+                "Too Many Requests",
+                "Product Service request rate limit exceeded.");
+
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .body(error);
     }
 }
