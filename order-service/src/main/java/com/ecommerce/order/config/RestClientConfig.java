@@ -1,5 +1,7 @@
+
 package com.ecommerce.order.config;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -20,17 +22,21 @@ public class RestClientConfig {
     }
 
     @Bean
-    public RestClient productRestClient() {
+    public RestClient productRestClient(
+            @Value("${services.product.base-url}") String baseUrl) {
+
         return RestClient.builder()
-                .baseUrl("http://localhost:8081")
+                .baseUrl(baseUrl)
                 .requestFactory(createRequestFactory())
                 .build();
     }
 
     @Bean
-    public RestClient inventoryRestClient() {
+    public RestClient inventoryRestClient(
+            @Value("${services.inventory.base-url}") String baseUrl) {
+
         return RestClient.builder()
-                .baseUrl("http://localhost:8082")
+                .baseUrl(baseUrl)
                 .requestFactory(createRequestFactory())
                 .build();
     }
