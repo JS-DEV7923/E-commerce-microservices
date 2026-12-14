@@ -2,3 +2,6 @@ logs/
 scripts/
 start-all.sh
 stop-all.sh
+.env
+.env.*
+!.env.example
