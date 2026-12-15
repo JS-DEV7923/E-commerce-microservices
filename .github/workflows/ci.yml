@@ -126,7 +126,7 @@ jobs:
           DB_PASSWORD: ci_password
         run: ./mvnw -B clean verify
 
-    build-and-push:
+  build-and-push:
     name: Build and Publish Docker Images
     runs-on: ubuntu-latest
 
