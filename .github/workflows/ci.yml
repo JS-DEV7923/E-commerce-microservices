@@ -145,6 +145,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
@@ -159,6 +162,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: ./product-service
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: |
             ghcr.io/js-dev7923/ecommerce-product-service:latest
@@ -168,6 +172,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: ./inventory-service
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: |
             ghcr.io/js-dev7923/ecommerce-inventory-service:latest
@@ -177,6 +182,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: ./order-service
+          platforms: linux/amd64,linux/arm64
           push: true
           tags: |
             ghcr.io/js-dev7923/ecommerce-order-service:latest
