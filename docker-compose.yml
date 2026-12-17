@@ -54,7 +54,7 @@ services:
     restart: unless-stopped
 
   product-service:
-    image: ecommerce/product-service:1.0
+    image: ghcr.io/js-dev7923/ecommerce-product-service:latest
     container_name: ecommerce-product-service
     ports:
       - "8081:8081"
@@ -68,7 +68,7 @@ services:
     restart: unless-stopped
 
   inventory-service:
-    image: ecommerce/inventory-service:1.0
+    image: ghcr.io/js-dev7923/ecommerce-inventory-service:latest
     container_name: ecommerce-inventory-service
     ports:
       - "8082:8082"
@@ -82,7 +82,7 @@ services:
     restart: unless-stopped
 
   order-service:
-    image: ecommerce/order-service:1.0
+    image: ghcr.io/js-dev7923/ecommerce-order-service:latest
     container_name: ecommerce-order-service
     ports:
       - "8083:8083"
