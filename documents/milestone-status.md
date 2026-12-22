@@ -1,0 +1,82 @@
+# Milestone Status and Evidence
+
+## 1. Current checkpoint
+
+**As of:** 22 December 2026  
+**Current repository commit:** `7236e72`  
+**Current next milestone:** Finish Milestone 22 verification, then begin Milestone 23 — Production security hardening
+
+## 2. Completed capabilities
+
+| Area | Status | Evidence |
+|---|---|---|
+| Product Service | Complete | CRUD API, JPA persistence and live HTTP verification |
+| Inventory Service | Complete | Stock API, pessimistic locking and reservation/release protection |
+| Order Service | Complete for current scope | REST orchestration, order persistence and recovery scheduler |
+| Database isolation | Complete | Separate PostgreSQL database per service |
+| Saga/idempotency | Complete for current order flow | Durable idempotency records, request hashes, reservation UUIDs and compensation |
+| Resilience | Complete for current downstream calls | Retry, circuit breaker, bulkhead and rate limiter in Order Service |
+| Containerization | Complete | Dockerfiles and Compose configurations |
+| CI verification | Complete | Three independent Maven verification jobs |
+| Image publishing | Complete | GHCR multi-platform images |
+| AWS deployment | Complete | GitHub OIDC, SSM and deployment script |
+| Observability | Partially complete | Actuator, Micrometer, Prometheus endpoints and local scrape config exist; live EC2 monitoring, dashboard verification and alerting are not complete |
+| Security hardening | Complete for current scope | Non-root containers, dropped capabilities, read-only root filesystems, loopback bindings and SSH hardening |
+| Centralized logging/alerting | Planned | No structured logging, correlation IDs, centralized log collector or alert rules are present in the repository |
+| HTTPS gateway | Complete | Nginx, Let's Encrypt, rate limiting and security headers |
+
+## 3. Milestone 22 status
+
+The instrumentation foundation is present in all three services. The current repository has no Grafana dashboard provisioning, Prometheus alert rules or Alertmanager configuration, and the AWS Compose file intentionally does not start Prometheus or Grafana. The live EC2 inspection confirmed that all three application metric endpoints respond on loopback but no collector is running there.
+
+The remaining hands-on work is to verify local metric coverage, build or record a useful dashboard, define actionable alerts, and decide what—if anything—should run on the resource-constrained EC2 host.
+
+## 4. Milestone 39 documentation delivered
+
+This documentation package provides the current versions of:
+
+- System architecture documentation.
+- Runtime and deployment topology.
+- Order Saga and recovery sequence diagrams.
+- Data model and ER diagrams.
+- OpenAPI REST contract.
+- Deployment and troubleshooting runbook.
+- Architecture Decision Records.
+- Current demonstration runbook.
+
+## 5. Milestone 40 status
+
+Milestone 40 is not complete yet.
+
+The current system can demonstrate:
+
+1. Product creation and retrieval.
+2. Inventory creation and retrieval.
+3. Stock reservation and release.
+4. Order creation with an idempotency key.
+5. Replaying the same order safely.
+6. Inventory compensation and Saga recovery behavior.
+7. Resilience4j failure handling.
+8. HTTPS access through Nginx.
+
+The full target demonstration is still missing:
+
+- Payment authorization.
+- Order confirmation after payment.
+- Shipment initiation.
+- Customer notifications.
+- Asynchronous event flow.
+
+## 6. Next milestones
+
+The recommended learning order remains:
+
+1. Finish Milestone 22 — Observability and monitoring verification.
+2. Milestone 23 — Production security hardening.
+3. Milestone 24 — Centralized logging and alerting.
+4. Milestone 25 — Payment Service.
+5. Milestone 26 — Message broker and asynchronous communication.
+6. Milestone 27 — Complete Order Saga and transactional outbox.
+7. Milestone 28 — Shipping and Notification Services.
+
+The Payment Service must preserve the existing idempotency and compensation semantics.

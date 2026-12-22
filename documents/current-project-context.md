@@ -1,0 +1,142 @@
+# Current Project Context
+
+## Verification record
+
+This page is a snapshot of the project as inspected on **22 December 2026**.
+
+| Source | Verified state |
+|---|---|
+| Local branch | `main` |
+| Local commit | `7236e72` — `Harden application containers and runtime configuration` |
+| EC2 branch/commit | `main` / `7236e72` |
+| EC2 host | Amazon Linux 2023, ARM64, approximately 1.8 GiB RAM, no swap |
+| EC2 repository | `/home/ec2-user/E-commerce-microservices` |
+| EC2 public edge | Nginx on ports `80` and `443` |
+| Application ports | `127.0.0.1:8081`, `127.0.0.1:8082`, `127.0.0.1:8083` |
+
+The inspection used read-only repository, Docker, systemd and HTTP commands. No secret values were read or recorded.
+
+## What the codebase is
+
+This is a Spring Boot microservices platform for a small e-commerce order flow:
+
+| Service | Responsibility | Port | Database |
+|---|---|---:|---|
+| Product Service | Product catalogue CRUD and pricing | 8081 | `product_db` |
+| Inventory Service | Stock management, reservation and release | 8082 | `inventory_db` |
+| Order Service | Order creation, idempotency, Saga orchestration and recovery | 8083 | `order_db` |
+
+The services use Java 21, Spring Boot 4.2.0, Spring MVC, Spring Data JPA and PostgreSQL 16.16. The Order Service calls Product and Inventory synchronously using REST and applies Resilience4j policies to those calls.
+
+The current order workflow is deliberately smaller than the target architecture in the milestone notes. It has no payment, shipment, notification, broker, transactional outbox, authentication or distributed tracing yet.
+
+## Repository map
+
+- `product-service/`, `inventory-service/`, `order-service/`: service source, Maven wrapper, Dockerfile and runtime configuration.
+- `docker-compose.yml`: local application, database, Prometheus and Grafana stack.
+- `docker-compose.aws.yml`: EC2 application and database stack; monitoring is intentionally omitted.
+- `monitoring/`: local Prometheus Compose file and scrape configuration.
+- `.github/workflows/ci.yml`: test, image publication and EC2 deployment pipeline.
+- `scripts/deploy-aws.sh`: EC2 pull, restart and health-gate script.
+- `backups/`: checked-in PostgreSQL dump files; treat these as data artifacts and verify their handling before sharing the repository.
+- `documents/`: current-state documentation package. It is currently untracked in the local worktree and was therefore not present on EC2 during this inspection.
+
+Each service currently has one Spring context-load test. The test suite is a useful CI smoke check, but it is not yet comprehensive business, integration, contract or end-to-end coverage.
+
+## CI/CD pipeline
+
+The single workflow is `.github/workflows/ci.yml`.
+
+### Pull requests and pushes to `main`
+
+Three independent jobs start PostgreSQL 16.16, install Temurin Java 21 and run `./mvnw -B clean verify` in the corresponding service directory.
+
+### Pushes to `main`
+
+After all service tests pass, the workflow:
+
+1. Builds `linux/amd64` and `linux/arm64` images with Docker Buildx and QEMU.
+2. Pushes each image to GHCR with `latest` and `${{ github.sha }}` tags.
+3. Assumes the AWS role through GitHub OIDC.
+4. Sends an AWS SSM command to the EC2 instance.
+5. Runs `git pull --ff-only origin main` and `bash scripts/deploy-aws.sh` on the host.
+6. Polls the SSM command result and fails the workflow when deployment does not succeed.
+
+The deployment script pulls the image names from `docker-compose.aws.yml`, recreates the stack and checks the three health endpoints for an `UP` response.
+
+### CI/CD issue to learn and fix next
+
+The current workflow publishes `latest` and commit-SHA image tags, but `docker-compose.aws.yml` pins the application images to `hardening-20261222`. The current successful-looking deployment path can therefore pull and restart the pinned hardening image instead of the image built by the triggering commit. This should be resolved deliberately by choosing one strategy:
+
+- deploy an immutable commit-SHA tag and update the compose input during deployment; or
+- publish the exact release tag that the AWS compose file expects.
+
+Do not silently switch to `latest` for production deployment; immutable tags make rollback and learning easier.
+
+## Live EC2 state
+
+At inspection time the host reported:
+
+- all three PostgreSQL containers healthy;
+- all three application containers running the `hardening-20261222` GHCR images;
+- application health endpoints returning HTTP 200;
+- all three `/actuator/prometheus` endpoints returning HTTP 200;
+- Nginx active on ports 80 and 443;
+- the Certbot renewal timer active;
+- no Prometheus or Grafana containers and no listeners on ports 9090 or 3000;
+- application containers running as `spring:spring`, with a read-only root filesystem and all Linux capabilities dropped;
+- approximately 400 MiB available memory and 3.7 GiB free disk space at the time of inspection.
+
+The EC2 checkout also contains an untracked file named `docker-compose.aws.yml.pre-hardening-20261222`. It was not used by the running Compose project during inspection. It should be reviewed and either retained intentionally outside the repository or removed through an explicit housekeeping decision; it was not changed during this work.
+
+## Observability status
+
+The project has the instrumentation foundation:
+
+- Spring Actuator health endpoints.
+- Micrometer Prometheus registry in all three services.
+- Prometheus endpoints exposed at `/actuator/prometheus`.
+- HTTP request histogram configuration.
+- Resilience4j configuration in Order Service for circuit breakers, retries, bulkhead and rate limiter.
+- A local Prometheus scrape configuration for all three services.
+
+The project does not yet have verified monitoring completion:
+
+- Prometheus and Grafana run in the local Compose stack, not in the EC2 stack.
+- No dashboard provisioning files are present in the repository.
+- No Prometheus alert rules or Alertmanager configuration are present in the repository.
+- No centralized structured logging, correlation ID, or distributed tracing implementation is present.
+- The live EC2 host exposes the application metric endpoints only on loopback; there is currently no collector running there.
+
+This is the correct interpretation of Milestone 22: instrumentation exists, but dashboard, metric-coverage and alerting verification is still a hands-on task.
+
+## Security status
+
+Already present in the current deployment:
+
+- non-root application containers;
+- dropped container capabilities;
+- read-only application container filesystems with a `/tmp` tmpfs;
+- loopback-only application bindings;
+- Nginx TLS, rate limiting and security headers;
+- SSH on port 2222 using the supplied key-based access path.
+
+Not implemented or not verified as complete:
+
+- Spring Security and JWT authentication;
+- role-based authorization;
+- secrets manager integration;
+- dependency and image vulnerability scanning;
+- a reviewed least-privilege IAM policy set.
+
+Container hardening is therefore a completed current-scope improvement, not a replacement for Milestone 23 application security.
+
+## Recommended slow learning sequence
+
+1. Finish Milestone 22 by opening the local Grafana instance, confirming the three scrape targets, identifying the useful JVM/HTTP/Resilience4j metrics, and writing one or two actionable alert rules. Decide explicitly whether monitoring stays local for the 2 GiB EC2 host.
+2. Implement Milestone 23 in small slices: first authentication, then password/token handling, then authorization tests, then secret storage and scans.
+3. Implement Milestone 24 with a correlation ID in the gateway and services before introducing a larger logging platform.
+4. Resolve the image-tag deployment gap and add a deployment/rollback exercise before building the Payment Service.
+5. Start Milestone 25 with a simulated payment provider and preserve the existing idempotency and compensation model.
+
+The target architecture in the milestone notes is a roadmap, not a description of the current deployment.
