@@ -9,12 +9,20 @@ COPY src ./src
 
 RUN mvn -B -DskipTests package
 
-# Stage 2: Runtime
+# Stage 2: Runtime as non-root
 FROM eclipse-temurin:21-jre
+
+RUN groupadd --system spring \
+    && useradd --system --gid spring --no-create-home \
+       --shell /usr/sbin/nologin spring \
+    && mkdir -p /app \
+    && chown spring:spring /app
 
 WORKDIR /app
 
-COPY --from=build /app/target/*.jar app.jar
+COPY --from=build --chown=spring:spring /app/target/*.jar app.jar
+
+USER spring:spring
 
 EXPOSE 8083
 

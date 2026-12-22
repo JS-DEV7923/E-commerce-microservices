@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     volumes:
       - product-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -25,7 +25,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
-      - "5434:5432"
+      - "127.0.0.1:5434:5432"
     volumes:
       - inventory-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -43,7 +43,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     ports:
-      - "5435:5432"
+      - "127.0.0.1:5435:5432"
     volumes:
       - order-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -57,7 +57,7 @@ services:
     image: ghcr.io/js-dev7923/ecommerce-product-service:latest
     container_name: ecommerce-product-service
     ports:
-      - "8081:8081"
+      - "127.0.0.1:8081:8081"
     environment:
       DB_URL: jdbc:postgresql://product-db:5432/product_db
       DB_USERNAME: ${POSTGRES_USER}
@@ -71,7 +71,7 @@ services:
     image: ghcr.io/js-dev7923/ecommerce-inventory-service:latest
     container_name: ecommerce-inventory-service
     ports:
-      - "8082:8082"
+      - "127.0.0.1:8082:8082"
     environment:
       DB_URL: jdbc:postgresql://inventory-db:5432/inventory_db
       DB_USERNAME: ${POSTGRES_USER}
@@ -85,7 +85,7 @@ services:
     image: ghcr.io/js-dev7923/ecommerce-order-service:latest
     container_name: ecommerce-order-service
     ports:
-      - "8083:8083"
+      - "127.0.0.1:8083:8083"
     environment:
       DB_URL: jdbc:postgresql://order-db:5432/order_db
       DB_USERNAME: ${POSTGRES_USER}
@@ -105,7 +105,7 @@ services:
     image: prom/prometheus:v3.5.0
     container_name: ecommerce-prometheus
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     volumes:
       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
@@ -125,12 +125,12 @@ services:
     image: grafana/grafana:12.1.0
     container_name: ecommerce-grafana
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     volumes:
       - grafana-data:/var/lib/grafana
     environment:
       GF_SECURITY_ADMIN_USER: admin
-      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD must be set}
     depends_on:
       - prometheus
     restart: unless-stopped

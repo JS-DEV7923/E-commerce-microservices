@@ -48,7 +48,7 @@ services:
     restart: unless-stopped
 
   product-service:
-    image: ghcr.io/js-dev7923/ecommerce-product-service:latest
+    image: ghcr.io/js-dev7923/ecommerce-product-service:hardening-20261222
     container_name: ecommerce-product-service
     ports:
       - "127.0.0.1:8081:8081"
@@ -60,10 +60,15 @@ services:
     depends_on:
       product-db:
         condition: service_healthy
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,size=64m
     restart: unless-stopped
 
   inventory-service:
-    image: ghcr.io/js-dev7923/ecommerce-inventory-service:latest
+    image: ghcr.io/js-dev7923/ecommerce-inventory-service:hardening-20261222
     container_name: ecommerce-inventory-service
     ports:
       - "127.0.0.1:8082:8082"
@@ -75,10 +80,15 @@ services:
     depends_on:
       inventory-db:
         condition: service_healthy
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,size=64m
     restart: unless-stopped
 
   order-service:
-    image: ghcr.io/js-dev7923/ecommerce-order-service:latest
+    image: ghcr.io/js-dev7923/ecommerce-order-service:hardening-20261222
     container_name: ecommerce-order-service
     ports:
       - "127.0.0.1:8083:8083"
@@ -96,6 +106,11 @@ services:
         condition: service_started
       inventory-service:
         condition: service_started
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,size=64m
     restart: unless-stopped
 
 volumes:
