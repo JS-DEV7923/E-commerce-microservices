@@ -1,3 +1,5 @@
+com/ecommerce/payment/service/RequestHashUtil.class
+com/ecommerce/payment/exception/IdempotencyConflictException.class
 com/ecommerce/payment/repository/PaymentRepository.class
 com/ecommerce/payment/model/PaymentOperationStatus.class
 com/ecommerce/payment/repository/PaymentOperationRepository.class
@@ -8,6 +10,7 @@ com/ecommerce/payment/model/PaymentStatus.class
 com/ecommerce/payment/model/Payment.class
 com/ecommerce/payment/dto/CreatePaymentRequest.class
 com/ecommerce/payment/exception/PaymentNotFoundException.class
+com/ecommerce/payment/service/PaymentIdempotencyService.class
 com/ecommerce/payment/model/PaymentOperationType.class
 com/ecommerce/payment/dto/ApiError.class
 com/ecommerce/payment/controller/PaymentController.class
