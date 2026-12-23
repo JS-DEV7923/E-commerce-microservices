@@ -7,8 +7,9 @@ Current services:
 - Product Service — catalogue CRUD and pricing on port 8081.
 - Inventory Service — stock reservation and release on port 8082.
 - Order Service — synchronous Saga orchestration, idempotency and recovery on port 8083.
+- Payment Service — payment lifecycle and idempotent operations on port 8084 (local learning slice).
 
-The local stack uses Docker Compose, three PostgreSQL databases, Prometheus and Grafana. AWS EC2 currently runs the application and database containers behind Nginx; Prometheus and Grafana remain local because the EC2 host has approximately 2 GiB RAM.
+The local stack uses Docker Compose, four PostgreSQL databases, Prometheus and Grafana. AWS EC2 currently runs the existing application and database containers behind Nginx; Payment Service deployment is not wired into the AWS pipeline yet. Prometheus and Grafana remain local because the EC2 host has approximately 2 GiB RAM.
 
 ## Start locally
 

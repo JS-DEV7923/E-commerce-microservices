@@ -12,7 +12,7 @@ This page is a snapshot of the project as inspected on **22 December 2026**.
 | EC2 host | Amazon Linux 2023, ARM64, approximately 1.8 GiB RAM, no swap |
 | EC2 repository | `/home/ec2-user/E-commerce-microservices` |
 | EC2 public edge | Nginx on ports `80` and `443` |
-| Application ports | `127.0.0.1:8081`, `127.0.0.1:8082`, `127.0.0.1:8083` |
+| Application ports | `127.0.0.1:8081`, `127.0.0.1:8082`, `127.0.0.1:8083`; Payment Service runs locally on `8084` |
 
 The inspection used read-only repository, Docker, systemd and HTTP commands. No secret values were read or recorded.
 
@@ -25,14 +25,15 @@ This is a Spring Boot microservices platform for a small e-commerce order flow:
 | Product Service | Product catalogue CRUD and pricing | 8081 | `product_db` |
 | Inventory Service | Stock management, reservation and release | 8082 | `inventory_db` |
 | Order Service | Order creation, idempotency, Saga orchestration and recovery | 8083 | `order_db` |
+| Payment Service | Payment lifecycle and idempotent payment operations | 8084 | `payment_db` |
 
 The services use Java 21, Spring Boot 4.2.0, Spring MVC, Spring Data JPA and PostgreSQL 16.16. The Order Service calls Product and Inventory synchronously using REST and applies Resilience4j policies to those calls.
 
-The current order workflow is deliberately smaller than the target architecture in the milestone notes. It has no payment, shipment, notification, broker, transactional outbox, authentication or distributed tracing yet.
+The current order workflow is deliberately smaller than the target architecture in the milestone notes. Payment Service now has a locally verified lifecycle API, but it is not yet called by Order Service and does not yet use a simulated external provider. Shipment, notification, broker, transactional outbox, authentication and distributed tracing are still future work.
 
 ## Repository map
 
-- `product-service/`, `inventory-service/`, `order-service/`: service source, Maven wrapper, Dockerfile and runtime configuration.
+- `product-service/`, `inventory-service/`, `order-service/`, `payment-service/`: service source and runtime configuration. Payment Service is currently being developed and verified locally.
 - `docker-compose.yml`: local application, database, Prometheus and Grafana stack.
 - `docker-compose.aws.yml`: EC2 application and database stack; monitoring is intentionally omitted.
 - `monitoring/`: local Prometheus Compose file and scrape configuration.
@@ -136,7 +137,7 @@ Container hardening is therefore a completed current-scope improvement, not a re
 1. Finish Milestone 22 by opening the local Grafana instance, confirming the three scrape targets, identifying the useful JVM/HTTP/Resilience4j metrics, and writing one or two actionable alert rules. Decide explicitly whether monitoring stays local for the 2 GiB EC2 host.
 2. Implement Milestone 23 in small slices: first authentication, then password/token handling, then authorization tests, then secret storage and scans.
 3. Implement Milestone 24 with a correlation ID in the gateway and services before introducing a larger logging platform.
-4. Resolve the image-tag deployment gap and add a deployment/rollback exercise before building the Payment Service.
-5. Start Milestone 25 with a simulated payment provider and preserve the existing idempotency and compensation model.
+4. Resolve the image-tag deployment gap and add a deployment/rollback exercise.
+5. Continue Milestone 25 with a simulated payment provider, then integrate payment into the Order Saga while preserving idempotency and compensation semantics.
 
 The target architecture in the milestone notes is a roadmap, not a description of the current deployment.

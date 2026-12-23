@@ -13,6 +13,7 @@
 | Product Service | Complete | CRUD API, JPA persistence and live HTTP verification |
 | Inventory Service | Complete | Stock API, pessimistic locking and reservation/release protection |
 | Order Service | Complete for current scope | REST orchestration, order persistence and recovery scheduler |
+| Payment Service | In progress for current learning slice | Local payment lifecycle API, PostgreSQL persistence and idempotent create/authorize/capture/refund operations verified with `curl` |
 | Database isolation | Complete | Separate PostgreSQL database per service |
 | Saga/idempotency | Complete for current order flow | Durable idempotency records, request hashes, reservation UUIDs and compensation |
 | Resilience | Complete for current downstream calls | Retry, circuit breaker, bulkhead and rate limiter in Order Service |
@@ -59,9 +60,10 @@ The current system can demonstrate:
 7. Resilience4j failure handling.
 8. HTTPS access through Nginx.
 
-The full target demonstration is still missing:
+The direct Payment Service lifecycle is now locally demonstrable. The full target demonstration is still missing:
 
-- Payment authorization.
+- Payment provider simulation and deterministic decline handling.
+- Order Service integration with payment authorization.
 - Order confirmation after payment.
 - Shipment initiation.
 - Customer notifications.
@@ -74,7 +76,7 @@ The recommended learning order remains:
 1. Finish Milestone 22 — Observability and monitoring verification.
 2. Milestone 23 — Production security hardening.
 3. Milestone 24 — Centralized logging and alerting.
-4. Milestone 25 — Payment Service.
+4. Milestone 25 — Payment Service (currently in progress).
 5. Milestone 26 — Message broker and asynchronous communication.
 6. Milestone 27 — Complete Order Saga and transactional outbox.
 7. Milestone 28 — Shipping and Notification Services.

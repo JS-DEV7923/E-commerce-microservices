@@ -2,7 +2,7 @@
 
 ## 1. Purpose
 
-This runbook demonstrates the functionality that currently exists. It intentionally stops before payment, shipping and notifications because those capabilities have not been implemented.
+This runbook demonstrates the functionality that currently exists. The Payment Service lifecycle is available locally, but payment-provider simulation, Order Service integration, shipping and notifications are not implemented yet.
 
 Use a disposable product, inventory record and unique idempotency keys when running write operations.
 
@@ -14,6 +14,7 @@ Use a disposable product, inventory record and unique idempotency keys when runn
 Product Service:   http://localhost:8081
 Inventory Service: http://localhost:8082
 Order Service:     http://localhost:8083
+Payment Service:   http://localhost:8084
 ```
 
 ### AWS
@@ -28,9 +29,10 @@ Public gateway: https://api.dev7923.xyz
 curl -fsS http://localhost:8081/actuator/health
 curl -fsS http://localhost:8082/actuator/health
 curl -fsS http://localhost:8083/actuator/health
+curl -fsS http://localhost:8084/actuator/health
 ```
 
-All three services should return status `UP`.
+All four local services should return status `UP`.
 
 ## 4. Product and inventory setup
 
@@ -94,7 +96,37 @@ curl -i -X POST http://localhost:8083/api/orders \
 
 Expected result: HTTP `409 Conflict` because the key belongs to a different request hash.
 
-## 7. Demonstrate direct compensation
+## 7. Demonstrate the Payment Service lifecycle
+
+Payment Service currently exposes a local, provider-independent lifecycle. Every write operation requires its own `Idempotency-Key`.
+
+Create a payment:
+
+```bash
+curl -i -X POST http://localhost:8084/api/payments \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: demo-payment-create-001' \
+  -d '{"orderId":"11111111-1111-4111-8111-111111111111","amount":1250.00,"currency":"INR"}'
+```
+
+Record the returned payment ID as `PAYMENT_ID`, then run the lifecycle operations:
+
+```bash
+curl -i -X POST http://localhost:8084/api/payments/PAYMENT_ID/authorize \
+  -H 'Idempotency-Key: demo-payment-authorize-001'
+
+curl -i -X POST http://localhost:8084/api/payments/PAYMENT_ID/capture \
+  -H 'Idempotency-Key: demo-payment-capture-001'
+
+curl -i -X POST http://localhost:8084/api/payments/PAYMENT_ID/refund \
+  -H 'Idempotency-Key: demo-payment-refund-001'
+```
+
+Repeat any one of these requests with the same key to verify an idempotent replay. The final payment status should be `REFUNDED`.
+
+The service currently does not contact a real or simulated provider, and it is not yet called by Order Service.
+
+## 8. Demonstrate direct compensation
 
 Use the reservation ID from a controlled inventory test and call:
 
@@ -106,7 +138,7 @@ curl -i -X POST http://localhost:8082/api/inventory/PRODUCT_ID/release \
 
 The original reservation ID and quantity must be used. Repeating the release must not add stock twice.
 
-## 8. Demonstrate operational resilience
+## 9. Demonstrate operational resilience
 
 The repository contains test scripts and the Order Service has configured handling for:
 
@@ -118,7 +150,7 @@ The repository contains test scripts and the Order Service has configured handli
 
 Run failure demonstrations only in a disposable environment and use unique idempotency keys. Do not run load or write tests against the public production gateway without explicit approval.
 
-## 9. Public HTTPS demonstration
+## 10. Public HTTPS demonstration
 
 ```bash
 curl -i https://api.dev7923.xyz/
@@ -128,12 +160,12 @@ curl -i https://api.dev7923.xyz/api/inventory
 
 The gateway should return HTTPS responses and expose only the intended API routes.
 
-## 10. What this demonstration does not show yet
+## 11. What this demonstration does not show yet
 
 The current demonstration does not include:
 
-- Payment initiation or authorization.
-- Payment failure or refund.
+- Simulated payment-provider success or decline behavior.
+- Order Service payment authorization and order confirmation.
 - Order confirmation after payment.
 - Message broker delivery.
 - Shipment creation.

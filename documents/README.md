@@ -20,6 +20,7 @@ This directory documents the system that currently exists. It is intentionally s
 | [Deployment and Operations](deployment-operations.md) | Local setup, CI/CD, EC2, Docker, Nginx, TLS and operational checks |
 | [Milestone Status](milestone-status.md) | What is complete, verified, next, and intentionally not implemented |
 | [Current Demonstration Runbook](demo-runbook.md) | Hands-on demonstration of the functionality currently available |
+| [Payment Service](payment-service.md) | Local payment lifecycle, idempotency rules and `curl` examples |
 | [Architecture Decision Records](adr/README.md) | Decisions and the reasoning behind the current architecture |
 
 ## Current scope
@@ -33,6 +34,7 @@ Implemented and deployed:
 - Synchronous REST communication
 - Order Saga orchestration
 - Idempotency and inventory reservation protection
+- Payment Service lifecycle and idempotent payment operations (local learning slice)
 - Saga recovery scheduler
 - Resilience4j retry, circuit breaker, bulkhead and rate limiter behavior
 - Docker Compose deployment on AWS EC2
@@ -43,7 +45,7 @@ Implemented and deployed:
 
 Not yet implemented:
 
-- Payment Service
+- Payment-provider simulation and Order Service payment integration
 - Message broker or asynchronous events
 - Transactional outbox
 - Authentication and authorization
