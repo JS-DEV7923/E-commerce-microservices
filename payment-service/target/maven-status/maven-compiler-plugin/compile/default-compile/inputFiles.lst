@@ -1,7 +1,11 @@
 /Users/js/Desktop/E-COM MICRO/ecommerce-microservices/payment-service/src/main/java/com/ecommerce/payment/PaymentServiceApplication.java
 /Users/js/Desktop/E-COM MICRO/ecommerce-microservices/payment-service/src/main/java/com/ecommerce/payment/controller/PaymentController.java
+/Users/js/Desktop/E-COM MICRO/ecommerce-microservices/payment-service/src/main/java/com/ecommerce/payment/dto/ApiError.java
 /Users/js/Desktop/E-COM MICRO/ecommerce-microservices/payment-service/src/main/java/com/ecommerce/payment/dto/CreatePaymentRequest.java
 /Users/js/Desktop/E-COM MICRO/ecommerce-microservices/payment-service/src/main/java/com/ecommerce/payment/dto/PaymentResponse.java
+/Users/js/Desktop/E-COM MICRO/ecommerce-microservices/payment-service/src/main/java/com/ecommerce/payment/exception/GlobalExceptionHandler.java
+/Users/js/Desktop/E-COM MICRO/ecommerce-microservices/payment-service/src/main/java/com/ecommerce/payment/exception/InvalidPaymentStateException.java
+/Users/js/Desktop/E-COM MICRO/ecommerce-microservices/payment-service/src/main/java/com/ecommerce/payment/exception/PaymentNotFoundException.java
 /Users/js/Desktop/E-COM MICRO/ecommerce-microservices/payment-service/src/main/java/com/ecommerce/payment/model/Payment.java
 /Users/js/Desktop/E-COM MICRO/ecommerce-microservices/payment-service/src/main/java/com/ecommerce/payment/model/PaymentOperation.java
 /Users/js/Desktop/E-COM MICRO/ecommerce-microservices/payment-service/src/main/java/com/ecommerce/payment/model/PaymentOperationStatus.java
