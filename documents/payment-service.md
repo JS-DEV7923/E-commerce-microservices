@@ -45,13 +45,13 @@ curl -i -X POST http://localhost:8084/api/payments \
   -H 'Content-Type: application/json' \
   -H 'Idempotency-Key: payment-create-demo-001' \
   -d '{
-    "orderId": "22222222-2222-4222-8222-222222222222",
+    "orderId": 101,
     "amount": 500.00,
     "currency": "INR"
   }'
 ```
 
-The request is valid when `orderId` is a UUID, `amount` is positive with at most two decimal places, and `currency` is a three-letter uppercase code.
+The request is valid when `orderId` is a numeric Order Service ID, `amount` is positive with at most two decimal places, and `currency` is a three-letter uppercase code.
 
 ## Idempotency behavior
 

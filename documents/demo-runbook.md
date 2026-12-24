@@ -106,7 +106,7 @@ Create a payment:
 curl -i -X POST http://localhost:8084/api/payments \
   -H 'Content-Type: application/json' \
   -H 'Idempotency-Key: demo-payment-create-001' \
-  -d '{"orderId":"11111111-1111-4111-8111-111111111111","amount":1250.00,"currency":"INR"}'
+  -d '{"orderId":101,"amount":1250.00,"currency":"INR"}'
 ```
 
 Record the returned payment ID as `PAYMENT_ID`, then run the lifecycle operations:
