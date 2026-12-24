@@ -29,7 +29,7 @@ This is a Spring Boot microservices platform for a small e-commerce order flow:
 
 The services use Java 21, Spring Boot 4.2.0, Spring MVC, Spring Data JPA and PostgreSQL 16.16. The Order Service calls Product and Inventory synchronously using REST and applies Resilience4j policies to those calls.
 
-The current order workflow is deliberately smaller than the target architecture in the milestone notes. Payment Service now has a locally verified lifecycle API, but it is not yet called by Order Service and does not yet use a simulated external provider. Shipment, notification, broker, transactional outbox, authentication and distributed tracing are still future work.
+The current order workflow is deliberately smaller than the target architecture in the milestone notes. Payment Service now has a locally verified lifecycle API and configurable simulated-provider success/decline behavior, but it is not yet called by Order Service. Shipment, notification, broker, transactional outbox, authentication and distributed tracing are still future work.
 
 ## Repository map
 
@@ -138,6 +138,6 @@ Container hardening is therefore a completed current-scope improvement, not a re
 2. Implement Milestone 23 in small slices: first authentication, then password/token handling, then authorization tests, then secret storage and scans.
 3. Implement Milestone 24 with a correlation ID in the gateway and services before introducing a larger logging platform.
 4. Resolve the image-tag deployment gap and add a deployment/rollback exercise.
-5. Continue Milestone 25 with a simulated payment provider, then integrate payment into the Order Saga while preserving idempotency and compensation semantics.
+5. Continue Milestone 25 by integrating Payment Service into the Order Saga while preserving idempotency and compensation semantics.
 
 The target architecture in the milestone notes is a roadmap, not a description of the current deployment.

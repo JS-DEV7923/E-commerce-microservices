@@ -45,7 +45,7 @@ Implemented and deployed:
 
 Not yet implemented:
 
-- Payment-provider simulation and Order Service payment integration
+- Order Service payment integration
 - Message broker or asynchronous events
 - Transactional outbox
 - Authentication and authorization

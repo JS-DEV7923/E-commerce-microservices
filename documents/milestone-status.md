@@ -13,7 +13,7 @@
 | Product Service | Complete | CRUD API, JPA persistence and live HTTP verification |
 | Inventory Service | Complete | Stock API, pessimistic locking and reservation/release protection |
 | Order Service | Complete for current scope | REST orchestration, order persistence and recovery scheduler |
-| Payment Service | In progress for current learning slice | Local payment lifecycle API, PostgreSQL persistence and idempotent create/authorize/capture/refund operations verified with `curl` |
+| Payment Service | In progress for current learning slice | Local payment lifecycle API, PostgreSQL persistence, idempotent operations and configurable simulated-provider success/decline behavior verified with `curl` |
 | Database isolation | Complete | Separate PostgreSQL database per service |
 | Saga/idempotency | Complete for current order flow | Durable idempotency records, request hashes, reservation UUIDs and compensation |
 | Resilience | Complete for current downstream calls | Retry, circuit breaker, bulkhead and rate limiter in Order Service |
@@ -62,7 +62,6 @@ The current system can demonstrate:
 
 The direct Payment Service lifecycle is now locally demonstrable. The full target demonstration is still missing:
 
-- Payment provider simulation and deterministic decline handling.
 - Order Service integration with payment authorization.
 - Order confirmation after payment.
 - Shipment initiation.

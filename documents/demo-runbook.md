@@ -2,7 +2,7 @@
 
 ## 1. Purpose
 
-This runbook demonstrates the functionality that currently exists. The Payment Service lifecycle is available locally, but payment-provider simulation, Order Service integration, shipping and notifications are not implemented yet.
+This runbook demonstrates the functionality that currently exists. The Payment Service lifecycle and configurable simulated-provider outcomes are available locally, but Order Service integration, shipping and notifications are not implemented yet.
 
 Use a disposable product, inventory record and unique idempotency keys when running write operations.
 
@@ -98,7 +98,7 @@ Expected result: HTTP `409 Conflict` because the key belongs to a different requ
 
 ## 7. Demonstrate the Payment Service lifecycle
 
-Payment Service currently exposes a local, provider-independent lifecycle. Every write operation requires its own `Idempotency-Key`.
+Payment Service currently exposes a local lifecycle backed by a configurable simulated provider. Every write operation requires its own `Idempotency-Key`.
 
 Create a payment:
 
@@ -124,7 +124,7 @@ curl -i -X POST http://localhost:8084/api/payments/PAYMENT_ID/refund \
 
 Repeat any one of these requests with the same key to verify an idempotent replay. The final payment status should be `REFUNDED`.
 
-The service currently does not contact a real or simulated provider, and it is not yet called by Order Service.
+To test a simulated decline, restart Payment Service with `PAYMENT_PROVIDER_SIMULATION_OUTCOME=DECLINE`, create a new payment, and call its authorization endpoint. The response should contain `status: "FAILED"` and a `failureReason`. Repeating the same authorization request with the same key should replay the failed result.
 
 ## 8. Demonstrate direct compensation
 
@@ -164,11 +164,10 @@ The gateway should return HTTPS responses and expose only the intended API route
 
 The current demonstration does not include:
 
-- Simulated payment-provider success or decline behavior.
 - Order Service payment authorization and order confirmation.
 - Order confirmation after payment.
 - Message broker delivery.
 - Shipment creation.
 - Notifications.
 
-Those scenarios will be added incrementally after the Payment Service is designed and implemented.
+Those scenarios will be added incrementally as the Order Saga integration is implemented.

@@ -2,13 +2,13 @@
 
 ## Current scope
 
-Payment Service runs locally on port `8084` and owns the `payment_db` PostgreSQL database. It currently provides a provider-independent payment lifecycle:
+Payment Service runs locally on port `8084` and owns the `payment_db` PostgreSQL database. It currently provides a payment lifecycle backed by a configurable simulated provider:
 
 ```text
 INITIATED -> AUTHORIZED -> CAPTURED -> REFUNDED
 ```
 
-The service does not yet call a real or simulated payment provider, and Order Service does not yet invoke it.
+The service uses the simulated provider for local authorization experiments. Order Service does not yet invoke Payment Service.
 
 ## Endpoints
 
@@ -21,6 +21,22 @@ The service does not yet call a real or simulated payment provider, and Order Se
 | `POST` | `/api/payments/{paymentId}/refund` | Move `CAPTURED` to `REFUNDED` | Yes |
 
 The `Idempotency-Key` must be non-empty and no longer than 255 characters. Use a different key for each logical operation.
+
+## Simulated provider
+
+Authorization uses `SimulatedPaymentProvider` so the workflow can be exercised without real payment credentials or financial transactions. The default outcome is successful:
+
+```bash
+PAYMENT_PROVIDER_SIMULATION_OUTCOME=SUCCESS
+```
+
+To exercise a decline, restart the service with:
+
+```bash
+PAYMENT_PROVIDER_SIMULATION_OUTCOME=DECLINE
+```
+
+An approved authorization stores a simulated provider reference. A declined authorization moves the payment to `FAILED` and stores the failure reason. Repeating the same request with the same idempotency key replays the stored result.
 
 ## Create a payment
 
@@ -58,4 +74,4 @@ curl -i -X POST http://localhost:8084/api/payments/PAYMENT_ID/refund \
   -H 'Idempotency-Key: payment-refund-demo-001'
 ```
 
-Invalid state transitions return `409 Conflict`. For example, attempting to capture an already refunded payment is rejected.
+Invalid state transitions return `409 Conflict`. For example, attempting to authorize a `FAILED` payment or capture an already refunded payment is rejected.
