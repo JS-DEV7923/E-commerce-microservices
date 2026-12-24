@@ -139,6 +139,36 @@ public class IdempotencyService {
     }
 
     @Transactional
+    public void markPaymentPending(Long recordId) {
+
+        IdempotencyRecord record = getRecord(recordId);
+
+        requireStatus(record, IdempotencyStatus.INVENTORY_RESERVED);
+
+        record.setStatus(IdempotencyStatus.PAYMENT_PENDING);
+    }
+
+    @Transactional
+    public void savePaymentId(Long recordId, UUID paymentId) {
+
+        IdempotencyRecord record = getRecord(recordId);
+
+        requireStatus(record, IdempotencyStatus.PAYMENT_PENDING);
+
+        record.setPaymentId(paymentId);
+    }
+
+    @Transactional
+    public void markPaymentAuthorized(Long recordId) {
+
+        IdempotencyRecord record = getRecord(recordId);
+
+        requireStatus(record, IdempotencyStatus.PAYMENT_PENDING);
+
+        record.setStatus(IdempotencyStatus.PAYMENT_AUTHORIZED);
+    }
+
+    @Transactional
     public void markCompensationPending(Long recordId) {
 
         IdempotencyRecord record = getRecord(recordId);

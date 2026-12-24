@@ -8,6 +8,10 @@ public enum IdempotencyStatus {
 
     INVENTORY_RESERVED,
 
+    PAYMENT_PENDING,
+
+    PAYMENT_AUTHORIZED,
+
     COMPENSATION_PENDING,
 
     COMPENSATED,

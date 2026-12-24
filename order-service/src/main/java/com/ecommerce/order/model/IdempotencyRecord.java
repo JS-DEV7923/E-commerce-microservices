@@ -31,6 +31,8 @@ public class IdempotencyRecord {
 
     private Long orderId;
 
+    private UUID paymentId;
+
     private Long productId;
 
     private Integer quantity;
@@ -118,6 +120,14 @@ public class IdempotencyRecord {
 
     public void setOrderId(Long orderId) {
         this.orderId = orderId;
+    }
+
+    public UUID getPaymentId() {
+        return paymentId;
+    }
+
+    public void setPaymentId(UUID paymentId) {
+        this.paymentId = paymentId;
     }
 
     public Long getProductId() {

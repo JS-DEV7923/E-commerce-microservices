@@ -3,6 +3,7 @@ package com.ecommerce.order.model;
 import jakarta.persistence.*;
 
 import java.math.BigDecimal;
+import java.util.UUID;
 
 @Entity
 @Table(name = "orders")
@@ -30,6 +31,9 @@ public class Order {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     private OrderStatus status;
+
+    @Column(name = "payment_id")
+    private UUID paymentId;
 
     @Column(name = "idempotency_key", nullable = false, unique = true)
     private String idempotencyKey;
@@ -80,6 +84,14 @@ public class Order {
 
     public OrderStatus getStatus() {
         return status;
+    }
+
+    public UUID getPaymentId() {
+        return paymentId;
+    }
+
+    public void attachPayment(UUID paymentId) {
+        this.paymentId = paymentId;
     }
 
     public void setStatus(OrderStatus status) {
