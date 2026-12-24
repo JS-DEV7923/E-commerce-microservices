@@ -8,10 +8,8 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
-import java.util.UUID;
-
 public record CreatePaymentRequest(
-        @NotNull UUID orderId,
+        @NotNull Long orderId,
 
         @NotNull
         @Positive

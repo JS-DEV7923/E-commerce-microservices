@@ -21,7 +21,7 @@ public class Payment {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    private UUID orderId;
+    private Long orderId;
 
     private BigDecimal amount;
 
@@ -43,7 +43,7 @@ public class Payment {
     protected Payment() {
     }
 
-    public Payment(UUID orderId, BigDecimal amount, String currency) {
+    public Payment(Long orderId, BigDecimal amount, String currency) {
         this.orderId = orderId;
         this.amount = amount;
         this.currency = currency;
@@ -56,7 +56,7 @@ public class Payment {
         return id;
     }
 
-    public UUID getOrderId() {
+    public Long getOrderId() {
         return orderId;
     }
 

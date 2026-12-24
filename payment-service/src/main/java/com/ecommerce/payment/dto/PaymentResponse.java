@@ -9,7 +9,7 @@ import java.util.UUID;
 
 public record PaymentResponse(
         UUID id,
-        UUID orderId,
+        Long orderId,
         BigDecimal amount,
         String currency,
         PaymentStatus status,
