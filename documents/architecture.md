@@ -37,6 +37,7 @@ flowchart LR
     Prometheus -->|scrapes /actuator/prometheus| Product
     Prometheus -->|scrapes /actuator/prometheus| Inventory
     Prometheus -->|scrapes /actuator/prometheus| Order
+    Prometheus -->|scrapes /actuator/prometheus| Payment
     Grafana --> Prometheus
 ```
 
