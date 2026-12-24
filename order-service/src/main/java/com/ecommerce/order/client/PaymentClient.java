@@ -35,6 +35,12 @@ public class PaymentClient {
         throw ex;
     }
 
+    private PaymentResponse getPaymentFallback(
+            UUID paymentId,
+            CallNotPermittedException ex) {
+        throw ex;
+    }
+
     @Retry(name = "paymentServiceRetry")
     @CircuitBreaker(name = "paymentService", fallbackMethod = "createPaymentFallback")
     public PaymentResponse createPayment(
@@ -58,6 +64,16 @@ public class PaymentClient {
         return paymentRestClient.post()
                 .uri("/api/payments/{paymentId}/authorize", paymentId)
                 .header("Idempotency-Key", idempotencyKey)
+                .retrieve()
+                .body(PaymentResponse.class);
+    }
+
+    @Retry(name = "paymentServiceRetry")
+    @CircuitBreaker(name = "paymentService", fallbackMethod = "getPaymentFallback")
+    public PaymentResponse getPayment(UUID paymentId) {
+
+        return paymentRestClient.get()
+                .uri("/api/payments/{paymentId}", paymentId)
                 .retrieve()
                 .body(PaymentResponse.class);
     }

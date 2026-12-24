@@ -1,6 +1,8 @@
 package com.ecommerce.order.service;
 
 import com.ecommerce.order.dto.OrderRequest;
+import com.ecommerce.order.dto.PaymentRequest;
+import com.ecommerce.order.dto.PaymentResponse;
 import com.ecommerce.order.dto.ProductResponse;
 import com.ecommerce.order.model.Order;
 import com.ecommerce.order.model.IdempotencyRecord;
@@ -8,8 +10,10 @@ import com.ecommerce.order.model.IdempotencyStatus;
 import com.ecommerce.order.repository.OrderRepository;
 import com.ecommerce.order.client.ProductClient;
 import com.ecommerce.order.client.InventoryClient;
+import com.ecommerce.order.client.PaymentClient;
 
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -25,18 +29,24 @@ public class OrderService {
   private final OrderRepository orderRepository;
   private final ProductClient productClient;
   private final InventoryClient inventoryClient;
+  private final PaymentClient paymentClient;
   private final IdempotencyService idempotencyService;
+  private final String paymentCurrency;
 
   public OrderService(
       OrderRepository orderRepository,
       ProductClient productClient,
       InventoryClient inventoryClient,
-      IdempotencyService idempotencyService) {
+      PaymentClient paymentClient,
+      IdempotencyService idempotencyService,
+      @Value("${orders.payment.currency:INR}") String paymentCurrency) {
 
     this.orderRepository = orderRepository;
     this.productClient = productClient;
     this.inventoryClient = inventoryClient;
+    this.paymentClient = paymentClient;
     this.idempotencyService = idempotencyService;
+    this.paymentCurrency = paymentCurrency;
   }
 
   public Order createOrder(OrderRequest request, String key) {
@@ -82,6 +92,8 @@ public class OrderService {
       if (record.getStatus() == IdempotencyStatus.PROCESSING
           || record.getStatus() == IdempotencyStatus.RESERVATION_PENDING
           || record.getStatus() == IdempotencyStatus.INVENTORY_RESERVED
+          || record.getStatus() == IdempotencyStatus.PAYMENT_PENDING
+          || record.getStatus() == IdempotencyStatus.PAYMENT_AUTHORIZED
           || record.getStatus() == IdempotencyStatus.COMPENSATION_PENDING) {
 
         throw new ResponseStatusException(
@@ -204,65 +216,63 @@ public class OrderService {
         totalPrice,
         key);
 
-    // Step 8: Persist order and complete Saga atomically
+    // Step 8: Persist a pending order before calling Payment Service.
+    Order pendingOrder = idempotencyService.createPendingOrder(
+        record.getId(),
+        order);
+
     try {
+      PaymentResponse createdPayment = paymentClient.createPayment(
+          new PaymentRequest(
+              pendingOrder.getId(),
+              pendingOrder.getTotalPrice(),
+              paymentCurrency),
+          key + ":payment-create");
 
-      return idempotencyService.completeOrder(
+      idempotencyService.savePaymentId(
           record.getId(),
-          order);
+          createdPayment.id());
 
-    } catch (RuntimeException orderException) {
+      PaymentResponse authorizedPayment = paymentClient.authorizePayment(
+          createdPayment.id(),
+          key + ":payment-authorize");
 
-      IdempotencyRecord latestRecord;
-
-      // First determine whether the database transaction actually committed.
-      try {
-
-        latestRecord = idempotencyService.findByKey(key)
-            .orElseThrow(() -> new IllegalStateException(
-                "Idempotency record disappeared."));
-
-      } catch (RuntimeException verificationException) {
-
-        // Database outcome cannot be established.
-        // Never release inventory blindly.
-        orderException.addSuppressed(verificationException);
-        throw orderException;
+      if (!"AUTHORIZED".equals(authorizedPayment.status())) {
+        return compensatePaymentFailure(request, record);
       }
 
-      // The transaction may have committed despite the exception.
-      if (latestRecord.getStatus() == IdempotencyStatus.COMPLETED) {
+      idempotencyService.markPaymentAuthorized(record.getId());
 
-        return orderRepository.findById(latestRecord.getOrderId())
-            .orElseThrow(() -> new IllegalStateException(
-                "Completed order record has no matching order."));
+      return idempotencyService.confirmOrder(record.getId());
+
+    } catch (RestClientResponseException ex) {
+
+      // A payment 4xx is definitive. Cancel and release the reservation.
+      if (ex.getStatusCode().is4xxClientError()) {
+        return compensatePaymentFailure(request, record);
       }
 
-      // Compensation is safe to attempt only if the durable state
-      // confirms that the order transaction did not complete.
-      if (latestRecord.getStatus() != IdempotencyStatus.INVENTORY_RESERVED) {
-
-        throw orderException;
-      }
-
-      try {
-
-        idempotencyService.markCompensationPending(record.getId());
-
-        inventoryClient.releaseStock(
-            request.productId(),
-            record.getReservationId(),
-            request.quantity());
-
-        idempotencyService.markCompensated(record.getId());
-
-      } catch (RuntimeException compensationException) {
-
-        orderException.addSuppressed(compensationException);
-      }
-
-      throw orderException;
+      // A timeout or 5xx may mean payment succeeded. Keep PAYMENT_PENDING
+      // for recovery; never release inventory blindly.
+      throw ex;
     }
+  }
+
+  private Order compensatePaymentFailure(
+      OrderRequest request,
+      IdempotencyRecord record) {
+
+    Order cancelledOrder = idempotencyService
+        .cancelOrderForPaymentFailure(record.getId());
+
+    inventoryClient.releaseStock(
+        request.productId(),
+        record.getReservationId(),
+        request.quantity());
+
+    idempotencyService.markCompensated(record.getId());
+
+    return cancelledOrder;
   }
 }
 

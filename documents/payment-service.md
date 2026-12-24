@@ -8,7 +8,11 @@ Payment Service runs locally on port `8084` and owns the `payment_db` PostgreSQL
 INITIATED -> AUTHORIZED -> CAPTURED -> REFUNDED
 ```
 
-The service uses the simulated provider for local authorization experiments. Order Service does not yet invoke Payment Service.
+The service uses the simulated provider for local authorization experiments.
+Order Service now creates and authorizes a payment as part of its local Saga
+workflow before confirming an order. If a payment call times out, the Order
+Service keeps the Saga pending and its recovery worker checks the payment by
+ID before deciding whether to confirm or compensate the order.
 
 ## Endpoints
 

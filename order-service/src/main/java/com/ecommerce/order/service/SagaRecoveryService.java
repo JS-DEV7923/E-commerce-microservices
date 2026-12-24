@@ -2,12 +2,16 @@
 package com.ecommerce.order.service;
 
 import com.ecommerce.order.client.InventoryClient;
+import com.ecommerce.order.client.PaymentClient;
 import com.ecommerce.order.client.ProductClient;
+import com.ecommerce.order.dto.PaymentRequest;
+import com.ecommerce.order.dto.PaymentResponse;
 import com.ecommerce.order.dto.ProductResponse;
 import com.ecommerce.order.model.IdempotencyRecord;
 import com.ecommerce.order.model.IdempotencyStatus;
 import com.ecommerce.order.model.Order;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -27,15 +31,21 @@ public class SagaRecoveryService {
     private final IdempotencyService idempotencyService;
     private final ProductClient productClient;
     private final InventoryClient inventoryClient;
+    private final PaymentClient paymentClient;
+    private final String paymentCurrency;
 
     public SagaRecoveryService(
             IdempotencyService idempotencyService,
             ProductClient productClient,
-            InventoryClient inventoryClient) {
+            InventoryClient inventoryClient,
+            PaymentClient paymentClient,
+            @Value("${orders.payment.currency:INR}") String paymentCurrency) {
 
         this.idempotencyService = idempotencyService;
         this.productClient = productClient;
         this.inventoryClient = inventoryClient;
+        this.paymentClient = paymentClient;
+        this.paymentCurrency = paymentCurrency;
     }
 
     public void recoverStaleWorkflows(LocalDateTime cutoff) {
@@ -69,7 +79,15 @@ public class SagaRecoveryService {
                 break;
 
             case INVENTORY_RESERVED:
-                recoverOrderCreation(record);
+                recoverPaymentSaga(record);
+                break;
+
+            case PAYMENT_PENDING:
+                recoverPaymentSaga(record);
+                break;
+
+            case PAYMENT_AUTHORIZED:
+                recoverAuthorizedPayment(record);
                 break;
 
             case COMPENSATION_PENDING:
@@ -161,7 +179,7 @@ public class SagaRecoveryService {
                 record.getIdempotencyKey());
     }
 
-    private void recoverOrderCreation(IdempotencyRecord record) {
+    private void recoverPaymentSaga(IdempotencyRecord record) {
 
         if (record.getProductName() == null
                 || record.getUnitPrice() == null) {
@@ -172,60 +190,112 @@ public class SagaRecoveryService {
         BigDecimal totalPrice = record.getUnitPrice().multiply(
                 BigDecimal.valueOf(record.getQuantity()));
 
-        Order order = new Order(
-                record.getProductId(),
-                record.getProductName(),
-                record.getUnitPrice(),
-                record.getQuantity(),
-                totalPrice,
-                record.getIdempotencyKey());
-
-        try {
-            idempotencyService.completeOrder(record.getId(), order);
-
-            log.info(
-                    "Order creation recovered for key {}",
+        if (record.getOrderId() == null) {
+            Order order = new Order(
+                    record.getProductId(),
+                    record.getProductName(),
+                    record.getUnitPrice(),
+                    record.getQuantity(),
+                    totalPrice,
                     record.getIdempotencyKey());
 
-        } catch (RuntimeException orderException) {
+            Order pendingOrder = idempotencyService.createPendingOrder(
+                    record.getId(),
+                    order);
 
-            // Determine whether the completion transaction actually committed.
-            IdempotencyRecord latestRecord;
+            // The input record was loaded before createPendingOrder committed.
+            // Keep the newly generated order ID available for this recovery pass.
+            record.setOrderId(pendingOrder.getId());
+        }
 
-            try {
-                latestRecord = idempotencyService
-                        .findByKey(record.getIdempotencyKey())
-                        .orElseThrow(() -> new IllegalStateException(
-                                "Idempotency record disappeared."));
+        continuePayment(record, totalPrice);
+    }
 
-            } catch (RuntimeException verificationException) {
+    private void continuePayment(
+            IdempotencyRecord record,
+            BigDecimal totalPrice) {
 
-                orderException.addSuppressed(verificationException);
-                throw orderException;
+        try {
+            PaymentResponse payment;
+
+            if (record.getPaymentId() == null) {
+                payment = paymentClient.createPayment(
+                        new PaymentRequest(
+                                record.getOrderId(),
+                                totalPrice,
+                                paymentCurrency),
+                        record.getIdempotencyKey() + ":payment-create");
+
+                idempotencyService.savePaymentId(
+                        record.getId(),
+                        payment.id());
+            } else {
+                // A previous authorization request may have reached Payment
+                // Service even if the original HTTP call timed out.
+                payment = paymentClient.getPayment(record.getPaymentId());
             }
 
-            // The order may have committed despite the exception.
-            if (latestRecord.getStatus() == IdempotencyStatus.COMPLETED) {
+            if ("AUTHORIZED".equals(payment.status())) {
+                confirmAuthorizedPayment(record);
                 return;
             }
 
-            // Compensate only when durable state confirms completion did not happen.
-            if (latestRecord.getStatus() != IdempotencyStatus.INVENTORY_RESERVED) {
-                throw orderException;
+            if ("FAILED".equals(payment.status())) {
+                compensatePaymentFailure(record);
+                return;
             }
 
-            try {
-                idempotencyService.markCompensationPending(
-                        record.getId());
-
-                recoverCompensation(latestRecord);
-
-            } catch (RuntimeException compensationException) {
-
-                orderException.addSuppressed(compensationException);
-                throw orderException;
+            if (!"INITIATED".equals(payment.status())) {
+                throw new IllegalStateException(
+                        "Cannot recover payment " + payment.id()
+                                + " from status: " + payment.status());
             }
+
+            PaymentResponse authorizedPayment = paymentClient.authorizePayment(
+                    payment.id(),
+                    record.getIdempotencyKey() + ":payment-authorize");
+
+            if (!"AUTHORIZED".equals(authorizedPayment.status())) {
+                compensatePaymentFailure(record);
+                return;
+            }
+
+            confirmAuthorizedPayment(record);
+
+        } catch (RestClientResponseException ex) {
+
+            if (ex.getStatusCode().is4xxClientError()) {
+                // A payment 4xx is definitive; release the reservation.
+                compensatePaymentFailure(record);
+                return;
+            }
+
+            // A timeout or 5xx is ambiguous. Keep the payment pending and let
+            // the next recovery cycle inspect Payment Service again.
+            throw ex;
         }
+    }
+
+    private void recoverAuthorizedPayment(IdempotencyRecord record) {
+        idempotencyService.confirmOrder(record.getId());
+
+        log.info(
+                "Authorized payment recovery completed for key {}",
+                record.getIdempotencyKey());
+    }
+
+    private void confirmAuthorizedPayment(IdempotencyRecord record) {
+        idempotencyService.markPaymentAuthorized(record.getId());
+        idempotencyService.confirmOrder(record.getId());
+
+        log.info(
+                "Payment Saga recovery completed for key {}",
+                record.getIdempotencyKey());
+    }
+
+    private void compensatePaymentFailure(IdempotencyRecord record) {
+        idempotencyService.cancelOrderForPaymentFailure(record.getId());
+        recoverCompensation(record);
     }
 
     private void recoverCompensation(IdempotencyRecord record) {

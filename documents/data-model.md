@@ -127,6 +127,7 @@ Inventory reservation changes use a pessimistic write lock on the inventory row.
 | `reservation_id` | `UUID` | Not null, unique |
 | `status` | `VARCHAR` | Not null |
 | `order_id` | `BIGINT` | Logical reference to `orders.id` |
+| `payment_id` | `UUID` | Logical reference to `payments.id` |
 | `product_id` | `BIGINT` | Not null |
 | `quantity` | `INTEGER` | Not null |
 | `product_name` | `VARCHAR` | Snapshot |
@@ -144,3 +145,21 @@ spring.jpa.hibernate.ddl-auto=update
 ```
 
 This is suitable for the current learning environment but should be replaced or complemented by an explicit migration strategy such as Flyway or Liquibase before production-scale evolution.
+
+### Payment Saga status constraint
+
+The `idempotency_records` table has a PostgreSQL `CHECK` constraint that
+whitelists the values of `status`. Adding Java enum values does not update an
+existing PostgreSQL check constraint when `ddl-auto=update` is enabled.
+
+When upgrading an existing local order database to the payment-aware Saga,
+run the manual migration at:
+
+```text
+order-service/src/main/resources/db/manual/20261224_add_payment_saga_statuses.sql
+```
+
+The migration adds `PAYMENT_PENDING` and `PAYMENT_AUTHORIZED` while preserving
+all existing status values. It is intentionally manual for this learning
+stage; the project should adopt Flyway or Liquibase before production
+deployments.

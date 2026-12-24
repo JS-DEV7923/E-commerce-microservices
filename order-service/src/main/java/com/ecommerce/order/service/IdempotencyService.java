@@ -16,6 +16,7 @@ import java.util.UUID;
 import java.util.List;
 
 import com.ecommerce.order.model.Order;
+import com.ecommerce.order.model.OrderStatus;
 
 @Service
 public class IdempotencyService {
@@ -169,6 +170,61 @@ public class IdempotencyService {
     }
 
     @Transactional
+    public Order createPendingOrder(Long recordId, Order order) {
+
+        IdempotencyRecord record = getRecord(recordId);
+
+        requireStatus(record, IdempotencyStatus.INVENTORY_RESERVED);
+
+        Order savedOrder = orderRepository.save(order);
+
+        record.setOrderId(savedOrder.getId());
+        record.setStatus(IdempotencyStatus.PAYMENT_PENDING);
+
+        return savedOrder;
+    }
+
+    @Transactional
+    public Order confirmOrder(Long recordId) {
+
+        IdempotencyRecord record = getRecord(recordId);
+
+        requireStatus(record, IdempotencyStatus.PAYMENT_AUTHORIZED);
+
+        Order order = orderRepository.findById(record.getOrderId())
+                .orElseThrow(() -> new IllegalStateException(
+                        "Pending order not found: " + record.getOrderId()));
+
+        order.attachPayment(record.getPaymentId());
+        order.setStatus(OrderStatus.CONFIRMED);
+        record.setStatus(IdempotencyStatus.COMPLETED);
+
+        return order;
+    }
+
+    @Transactional
+    public Order cancelOrderForPaymentFailure(Long recordId) {
+
+        IdempotencyRecord record = getRecord(recordId);
+
+        if (record.getStatus() != IdempotencyStatus.PAYMENT_PENDING) {
+            throw new IllegalStateException(
+                    "Cannot cancel order for payment failure from status: "
+                            + record.getStatus());
+        }
+
+        Order order = orderRepository.findById(record.getOrderId())
+                .orElseThrow(() -> new IllegalStateException(
+                        "Pending order not found: " + record.getOrderId()));
+
+        order.attachPayment(record.getPaymentId());
+        order.setStatus(OrderStatus.CANCELLED);
+        record.setStatus(IdempotencyStatus.COMPENSATION_PENDING);
+
+        return order;
+    }
+
+    @Transactional
     public void markCompensationPending(Long recordId) {
 
         IdempotencyRecord record = getRecord(recordId);
@@ -198,6 +254,8 @@ public class IdempotencyService {
                                 IdempotencyStatus.PROCESSING,
                                 IdempotencyStatus.RESERVATION_PENDING,
                                 IdempotencyStatus.INVENTORY_RESERVED,
+                                IdempotencyStatus.PAYMENT_PENDING,
+                                IdempotencyStatus.PAYMENT_AUTHORIZED,
                                 IdempotencyStatus.COMPENSATION_PENDING),
                         cutoff);
     }
