@@ -100,7 +100,8 @@ services:
     restart: unless-stopped
 
   order-service:
-    image: ghcr.io/js-dev7923/ecommerce-order-service:latest
+    build:
+      context: ./order-service
     container_name: ecommerce-order-service
     ports:
       - "127.0.0.1:8083:8083"
@@ -110,12 +111,15 @@ services:
       DB_PASSWORD: ${POSTGRES_PASSWORD}
       PRODUCT_SERVICE_URL: http://product-service:8081
       INVENTORY_SERVICE_URL: http://inventory-service:8082
+      PAYMENT_SERVICE_URL: http://payment-service:8084
     depends_on:
       order-db:
         condition: service_healthy
       product-service:
         condition: service_started
       inventory-service:
+        condition: service_started
+      payment-service:
         condition: service_started
     restart: unless-stopped
 
