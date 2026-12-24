@@ -119,6 +119,22 @@ services:
         condition: service_started
     restart: unless-stopped
 
+  payment-service:
+    build:
+      context: ./payment-service
+    container_name: ecommerce-payment-service
+    ports:
+      - "127.0.0.1:8084:8084"
+    environment:
+      DB_URL: jdbc:postgresql://payment-db:5432/payment_db
+      DB_USERNAME: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      PAYMENT_PROVIDER_SIMULATION_OUTCOME: ${PAYMENT_PROVIDER_SIMULATION_OUTCOME:-SUCCESS}
+    depends_on:
+      payment-db:
+        condition: service_healthy
+    restart: unless-stopped
+
   prometheus:
     image: prom/prometheus:v3.5.0
     container_name: ecommerce-prometheus

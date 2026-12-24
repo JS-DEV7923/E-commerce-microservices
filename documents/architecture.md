@@ -84,9 +84,8 @@ flowchart LR
 
 The root `docker-compose.yml` runs:
 
-- Three PostgreSQL 16.16 containers.
-- Three application containers.
-- Payment Service is currently run locally with Maven and is not yet included in the root Compose application services.
+- Four PostgreSQL 16.16 containers.
+- Four application containers, including Payment Service on port `8084`.
 - Prometheus `v3.5.0`.
 - Grafana `12.1.0`.
 

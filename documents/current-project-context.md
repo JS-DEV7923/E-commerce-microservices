@@ -12,7 +12,7 @@ This page is a snapshot of the project as verified on **24 December 2026**.
 | EC2 host | Amazon Linux 2023, ARM64, approximately 1.8 GiB RAM, no swap |
 | EC2 repository | `/home/ec2-user/E-commerce-microservices` |
 | EC2 public edge | Nginx on ports `80` and `443` |
-| Application ports | `127.0.0.1:8081`, `127.0.0.1:8082`, `127.0.0.1:8083`; Payment Service runs locally on `8084` |
+| Application ports | `127.0.0.1:8081`, `127.0.0.1:8082`, `127.0.0.1:8083`, `127.0.0.1:8084` |
 
 The inspection used read-only repository, Docker, systemd and HTTP commands. No secret values were read or recorded.
 
@@ -33,7 +33,7 @@ The current order workflow uses a synchronous payment-backed Saga: Product looku
 
 ## Repository map
 
-- `product-service/`, `inventory-service/`, `order-service/`, `payment-service/`: service source and runtime configuration. Payment Service is currently being developed and verified locally.
+- `product-service/`, `inventory-service/`, `order-service/`, `payment-service/`: service source and runtime configuration. Payment Service is now buildable and runnable through the root local Compose stack.
 - `docker-compose.yml`: local application, database, Prometheus and Grafana stack.
 - `docker-compose.aws.yml`: EC2 application and database stack; monitoring is intentionally omitted.
 - `monitoring/`: local Prometheus Compose file and scrape configuration.

@@ -2,13 +2,13 @@
 
 ## Current scope
 
-Payment Service runs locally on port `8084` and owns the `payment_db` PostgreSQL database. It currently provides a payment lifecycle backed by a configurable simulated provider:
+Payment Service runs locally on port `8084` through the root Docker Compose stack and owns the `payment_db` PostgreSQL database. It currently provides a payment lifecycle backed by a configurable simulated provider:
 
 ```text
 INITIATED -> AUTHORIZED -> CAPTURED -> REFUNDED
 ```
 
-The service uses the simulated provider for local authorization experiments.
+The service uses the simulated provider for local authorization experiments. The Compose container connects to `payment-db` on the internal Compose network; host-side clients use `http://localhost:8084`.
 Order Service now creates and authorizes a payment as part of its local Saga
 workflow before confirming an order. If a payment call times out, the Order
 Service keeps the Saga pending and its recovery worker checks the payment by
