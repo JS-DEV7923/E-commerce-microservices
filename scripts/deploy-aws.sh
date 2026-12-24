@@ -23,7 +23,7 @@ docker compose --env-file .env -f "$COMPOSE_FILE" pull
 echo "Starting updated containers..."
 docker compose --env-file .env -f "$COMPOSE_FILE" up -d --remove-orphans
 
-# Wait for all three Spring Boot services to become healthy.
+# Wait for all four Spring Boot services to become healthy.
 check_health() {
     local service="$1"
     local port="$2"
@@ -51,5 +51,6 @@ check_health() {
 check_health "Product Service" 8081
 check_health "Inventory Service" 8082
 check_health "Order Service" 8083
+check_health "Payment Service" 8084
 
 echo "All services deployed and healthy."

@@ -47,6 +47,22 @@ services:
       retries: 10
     restart: unless-stopped
 
+  payment-db:
+    image: postgres:16.16
+    container_name: ecommerce-payment-db
+    environment:
+      POSTGRES_DB: payment_db
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - payment-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d payment_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
   product-service:
     image: ghcr.io/js-dev7923/ecommerce-product-service:hardening-20261222
     container_name: ecommerce-product-service
@@ -88,7 +104,7 @@ services:
     restart: unless-stopped
 
   order-service:
-    image: ghcr.io/js-dev7923/ecommerce-order-service:hardening-20261222
+    image: ghcr.io/js-dev7923/ecommerce-order-service:${ORDER_IMAGE_TAG:-latest}
     container_name: ecommerce-order-service
     ports:
       - "127.0.0.1:8083:8083"
@@ -98,6 +114,7 @@ services:
       DB_PASSWORD: ${POSTGRES_PASSWORD}
       PRODUCT_SERVICE_URL: http://product-service:8081
       INVENTORY_SERVICE_URL: http://inventory-service:8082
+      PAYMENT_SERVICE_URL: http://payment-service:8084
       JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
     depends_on:
       order-db:
@@ -106,6 +123,29 @@ services:
         condition: service_started
       inventory-service:
         condition: service_started
+      payment-service:
+        condition: service_started
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,size=64m
+    restart: unless-stopped
+
+  payment-service:
+    image: ghcr.io/js-dev7923/ecommerce-payment-service:${PAYMENT_IMAGE_TAG:-latest}
+    container_name: ecommerce-payment-service
+    ports:
+      - "127.0.0.1:8084:8084"
+    environment:
+      DB_URL: jdbc:postgresql://payment-db:5432/payment_db
+      DB_USERNAME: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      PAYMENT_PROVIDER_SIMULATION_OUTCOME: ${PAYMENT_PROVIDER_SIMULATION_OUTCOME:-SUCCESS}
+      JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
+    depends_on:
+      payment-db:
+        condition: service_healthy
     cap_drop:
       - ALL
     read_only: true
@@ -117,3 +157,4 @@ volumes:
   product-db-data:
   inventory-db-data:
   order-db-data:
+  payment-db-data:

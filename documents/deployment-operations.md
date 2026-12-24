@@ -40,6 +40,7 @@ This starts the databases, applications, Prometheus and Grafana.
 curl http://127.0.0.1:8081/actuator/health
 curl http://127.0.0.1:8082/actuator/health
 curl http://127.0.0.1:8083/actuator/health
+curl http://127.0.0.1:8084/actuator/health
 ```
 
 Expected result:
@@ -89,7 +90,7 @@ Never push to `main` without explicit approval. A push to `main` triggers the AW
 
 ### Image-tag review point
 
-The current workflow publishes `latest` and commit-SHA tags to GHCR. The current AWS Compose file pins the three application images to `hardening-20261222`. Before the next feature deployment, reconcile these inputs so that the deployment job pulls the image produced by the triggering commit. Prefer an immutable commit-SHA deployment with an explicit rollback target.
+The workflow publishes `latest` and commit-SHA tags to GHCR. AWS Compose allows `ORDER_IMAGE_TAG` and `PAYMENT_IMAGE_TAG` to select the deployed images, defaulting to `latest` for the payment-backed Saga rollout. Prefer setting both to an immutable commit-SHA tag after the first successful rollout, with an explicit rollback target.
 
 ## 4. EC2 deployment
 
@@ -115,18 +116,19 @@ Normal deployments use SSM rather than SSH.
 1. Requires the EC2 `.env` file.
 2. Pulls images using `docker-compose.aws.yml`.
 3. Runs `docker compose up -d --remove-orphans`.
-4. Polls `127.0.0.1:8081`, `8082` and `8083` health endpoints.
+4. Polls `127.0.0.1:8081`, `8082`, `8083` and `8084` health endpoints.
 5. Fails if any service does not report `UP` within the retry window.
 
 ### Current AWS Compose behavior
 
-The live AWS Compose file runs three PostgreSQL containers and three application containers. Application images are pinned to:
+The repository AWS Compose file now defines four PostgreSQL containers and four application containers. The next deployment will add Payment to EC2. Product and Inventory remain on the known hardening tag. Order and Payment use these optional `.env` settings:
 
 ```text
-hardening-20261222
+ORDER_IMAGE_TAG=<GHCR tag>
+PAYMENT_IMAGE_TAG=<GHCR tag>
 ```
 
-This is intentionally stable for the current hardening deployment.
+If the settings are absent, both default to `latest`. For a controlled release, set both to the same commit-SHA tag produced by CI before deploying. Payment is internal-only and is bound to loopback like the other application services; Order reaches it over the Compose network at `http://payment-service:8084`.
 
 The live EC2 checkout also contains an untracked `docker-compose.aws.yml.pre-hardening-20261222` backup. It was not used by the running Compose project during the 22 December 2026 inspection.
 
@@ -196,7 +198,7 @@ docker compose --env-file .env -f docker-compose.aws.yml ps
 ### Application health
 
 ```bash
-for port in 8081 8082 8083; do
+for port in 8081 8082 8083 8084; do
   curl -fsS "http://127.0.0.1:${port}/actuator/health"
 done
 ```
@@ -215,6 +217,7 @@ curl -fsS https://api.dev7923.xyz/api/inventory
 docker logs --tail 100 ecommerce-product-service
 docker logs --tail 100 ecommerce-inventory-service
 docker logs --tail 100 ecommerce-order-service
+docker logs --tail 100 ecommerce-payment-service
 sudo journalctl -u nginx --since "1 hour ago"
 ```
 
