@@ -8,6 +8,8 @@ com/ecommerce/payment/model/PaymentOperation.class
 com/ecommerce/payment/exception/InvalidPaymentStateException.class
 com/ecommerce/payment/model/PaymentStatus.class
 com/ecommerce/payment/model/Payment.class
+com/ecommerce/payment/service/SimulatedPaymentProvider.class
+com/ecommerce/payment/service/PaymentProvider.class
 com/ecommerce/payment/dto/CreatePaymentRequest.class
 com/ecommerce/payment/exception/PaymentNotFoundException.class
 com/ecommerce/payment/service/PaymentIdempotencyService.class
@@ -15,5 +17,7 @@ com/ecommerce/payment/model/PaymentOperationType.class
 com/ecommerce/payment/dto/ApiError.class
 com/ecommerce/payment/controller/PaymentController.class
 com/ecommerce/payment/dto/PaymentResponse.class
+com/ecommerce/payment/service/PaymentAuthorizationResult.class
 com/ecommerce/payment/PaymentServiceApplication.class
 com/ecommerce/payment/service/PaymentService.class
+com/ecommerce/payment/model/PaymentProviderOutcome.class

@@ -13,6 +13,8 @@ public record PaymentResponse(
         BigDecimal amount,
         String currency,
         PaymentStatus status,
+        String providerReference,
+        String failureReason,
         Instant createdAt,
         Instant updatedAt
 ) {
@@ -24,6 +26,8 @@ public record PaymentResponse(
                 payment.getAmount(),
                 payment.getCurrency(),
                 payment.getStatus(),
+                payment.getProviderReference(),
+                payment.getFailureReason(),
                 payment.getCreatedAt(),
                 payment.getUpdatedAt()
         );

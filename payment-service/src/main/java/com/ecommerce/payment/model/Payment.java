@@ -7,6 +7,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Column;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -28,6 +29,12 @@ public class Payment {
 
     @Enumerated(EnumType.STRING)
     private PaymentStatus status;
+
+    @Column(length = 255)
+    private String providerReference;
+
+    @Column(length = 500)
+    private String failureReason;
 
     private Instant createdAt;
 
@@ -65,6 +72,14 @@ public class Payment {
         return status;
     }
 
+    public String getProviderReference() {
+        return providerReference;
+    }
+
+    public String getFailureReason() {
+        return failureReason;
+    }
+
     public Instant getCreatedAt() {
         return createdAt;
     }
@@ -75,6 +90,19 @@ public class Payment {
 
     public void changeStatus(PaymentStatus status) {
         this.status = status;
+        this.updatedAt = Instant.now();
+    }
+
+    public void markAuthorized(String providerReference) {
+        this.status = PaymentStatus.AUTHORIZED;
+        this.providerReference = providerReference;
+        this.failureReason = null;
+        this.updatedAt = Instant.now();
+    }
+
+    public void markFailed(String failureReason) {
+        this.status = PaymentStatus.FAILED;
+        this.failureReason = failureReason;
         this.updatedAt = Instant.now();
     }
 }

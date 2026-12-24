@@ -11,9 +11,13 @@
 /Users/js/Desktop/E-COM MICRO/ecommerce-microservices/payment-service/src/main/java/com/ecommerce/payment/model/PaymentOperation.java
 /Users/js/Desktop/E-COM MICRO/ecommerce-microservices/payment-service/src/main/java/com/ecommerce/payment/model/PaymentOperationStatus.java
 /Users/js/Desktop/E-COM MICRO/ecommerce-microservices/payment-service/src/main/java/com/ecommerce/payment/model/PaymentOperationType.java
+/Users/js/Desktop/E-COM MICRO/ecommerce-microservices/payment-service/src/main/java/com/ecommerce/payment/model/PaymentProviderOutcome.java
 /Users/js/Desktop/E-COM MICRO/ecommerce-microservices/payment-service/src/main/java/com/ecommerce/payment/model/PaymentStatus.java
 /Users/js/Desktop/E-COM MICRO/ecommerce-microservices/payment-service/src/main/java/com/ecommerce/payment/repository/PaymentOperationRepository.java
 /Users/js/Desktop/E-COM MICRO/ecommerce-microservices/payment-service/src/main/java/com/ecommerce/payment/repository/PaymentRepository.java
+/Users/js/Desktop/E-COM MICRO/ecommerce-microservices/payment-service/src/main/java/com/ecommerce/payment/service/PaymentAuthorizationResult.java
 /Users/js/Desktop/E-COM MICRO/ecommerce-microservices/payment-service/src/main/java/com/ecommerce/payment/service/PaymentIdempotencyService.java
+/Users/js/Desktop/E-COM MICRO/ecommerce-microservices/payment-service/src/main/java/com/ecommerce/payment/service/PaymentProvider.java
 /Users/js/Desktop/E-COM MICRO/ecommerce-microservices/payment-service/src/main/java/com/ecommerce/payment/service/PaymentService.java
 /Users/js/Desktop/E-COM MICRO/ecommerce-microservices/payment-service/src/main/java/com/ecommerce/payment/service/RequestHashUtil.java
+/Users/js/Desktop/E-COM MICRO/ecommerce-microservices/payment-service/src/main/java/com/ecommerce/payment/service/SimulatedPaymentProvider.java

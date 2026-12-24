@@ -23,13 +23,16 @@ public class PaymentService {
 
     private final PaymentRepository paymentRepository;
     private final PaymentIdempotencyService idempotencyService;
+    private final PaymentProvider paymentProvider;
 
     public PaymentService(
             PaymentRepository paymentRepository,
-            PaymentIdempotencyService idempotencyService
+            PaymentIdempotencyService idempotencyService,
+            PaymentProvider paymentProvider
     ) {
         this.paymentRepository = paymentRepository;
         this.idempotencyService = idempotencyService;
+        this.paymentProvider = paymentProvider;
     }
 
     @Transactional
@@ -134,7 +137,19 @@ public class PaymentService {
                         nextStatus);
             }
 
-            payment.changeStatus(nextStatus);
+            if (operationType == PaymentOperationType.AUTHORIZE) {
+                PaymentAuthorizationResult authorization =
+                        paymentProvider.authorize(payment);
+
+                if (authorization.approved()) {
+                    payment.markAuthorized(authorization.providerReference());
+                } else {
+                    payment.markFailed(authorization.failureReason());
+                }
+            } else {
+                payment.changeStatus(nextStatus);
+            }
+
             idempotencyService.complete(operation.getId(), payment.getId());
 
             // The transaction tracks this loaded entity and persists the status change.
