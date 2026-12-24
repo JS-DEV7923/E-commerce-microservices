@@ -1,4 +1,4 @@
-# Order Saga, Idempotency and Recovery
+# Order Saga, Payment, Idempotency and Recovery
 
 ## 1. Purpose
 
@@ -16,6 +16,8 @@ sequenceDiagram
     participant PD as Product DB
     participant I as Inventory Service
     participant ID as Inventory DB
+    participant Pay as Payment Service
+    participant PayD as Payment DB
 
     C->>O: POST /api/orders + Idempotency-Key
     O->>OD: Claim key, hash request, create reservation UUID
@@ -30,9 +32,24 @@ sequenceDiagram
     ID-->>I: Reservation committed
     I-->>O: Reservation response
     O->>OD: Status RESERVATION_PENDING -> INVENTORY_RESERVED
-    O->>OD: Insert order and mark idempotency COMPLETED
-    OD-->>O: Order committed
-    O-->>C: HTTP 201 order
+    O->>OD: Insert pending order, status PAYMENT_PENDING
+    O->>Pay: POST /api/payments with :payment-create key
+    Pay->>PayD: Persist INITIATED payment
+    Pay-->>O: Payment ID
+    O->>Pay: POST /authorize with :payment-authorize key
+    Pay->>PayD: Persist AUTHORIZED or FAILED result
+    Pay-->>O: Payment result
+    alt Authorized
+        O->>OD: Attach payment ID, mark order CONFIRMED
+        O->>OD: Mark idempotency COMPLETED
+        O-->>C: HTTP 201 confirmed order
+    else Declined
+        O->>OD: Mark order CANCELLED, status COMPENSATION_PENDING
+        O->>I: POST /release with original reservation UUID
+        I->>ID: Restore stock and mark reservation RELEASED
+        O->>OD: Mark idempotency COMPENSATED
+        O-->>C: HTTP 409 cancelled order
+    end
 ```
 
 ## 3. Idempotency model
@@ -68,15 +85,20 @@ stateDiagram-v2
     [*] --> PROCESSING: claim idempotency key
     PROCESSING --> RESERVATION_PENDING: product snapshot saved
     RESERVATION_PENDING --> INVENTORY_RESERVED: stock reservation succeeds
-    INVENTORY_RESERVED --> COMPLETED: order transaction commits
-    INVENTORY_RESERVED --> COMPENSATION_PENDING: order persistence fails
+    INVENTORY_RESERVED --> PAYMENT_PENDING: pending order commits
+    PAYMENT_PENDING --> PAYMENT_AUTHORIZED: payment authorized
+    PAYMENT_AUTHORIZED --> COMPLETED: order confirmed
+    PAYMENT_PENDING --> COMPENSATION_PENDING: payment definitively fails
     COMPENSATION_PENDING --> COMPENSATED: stock release succeeds
 
     PROCESSING --> FAILED: definitive product failure
     RESERVATION_PENDING --> FAILED: definitive inventory rejection
+    PAYMENT_PENDING --> PAYMENT_PENDING: payment timeout or 5xx
 ```
 
-`PROCESSING`, `RESERVATION_PENDING`, `INVENTORY_RESERVED` and `COMPENSATION_PENDING` are recovery candidates when they become stale.
+`PROCESSING`, `RESERVATION_PENDING`, `INVENTORY_RESERVED`, `PAYMENT_PENDING`,
+`PAYMENT_AUTHORIZED` and `COMPENSATION_PENDING` are recovery candidates when
+they become stale.
 
 ## 5. Failure and compensation behavior
 
@@ -86,9 +108,11 @@ stateDiagram-v2
 | Product times out or returns 5xx | `PROCESSING` | Leave for recovery |
 | Inventory returns a definitive 4xx | `FAILED` | Stop; reservation was rejected |
 | Inventory times out after an ambiguous call | `RESERVATION_PENDING` | Retry using the same reservation UUID |
-| Order transaction succeeds | `COMPLETED` | Return the order |
-| Order transaction outcome is uncertain | Read durable state | Never release stock blindly |
-| Order definitely fails after reservation | `COMPENSATION_PENDING` | Release stock using the original reservation UUID |
+| Pending order transaction succeeds | `PAYMENT_PENDING` | Call Payment Service with deterministic operation keys |
+| Payment is authorized | `PAYMENT_AUTHORIZED` | Attach payment and confirm the order |
+| Payment returns a definitive decline | `COMPENSATION_PENDING` | Cancel the order and release stock |
+| Payment times out or returns 5xx | `PAYMENT_PENDING` | Keep stock reserved and inspect payment during recovery |
+| Order or payment state is uncertain | Read durable state | Never release stock blindly |
 | Compensation succeeds | `COMPENSATED` | Workflow is terminal |
 | Compensation fails | `COMPENSATION_PENDING` | Recovery retries later |
 
@@ -113,11 +137,15 @@ The Order Service currently applies:
 - Circuit breakers for Product and Inventory calls.
 - A semaphore bulkhead for Product calls.
 - A rate limiter for Product calls.
+- Retry and circuit-breaker protection for Payment calls.
 - Connect timeout of 2 seconds.
 - Read timeout of 5 seconds.
 
-The REST client does not retry definitive business failures such as insufficient stock.
+The REST clients do not retry definitive business failures such as insufficient stock or a payment decline.
 
 ## 8. Important current limitation
 
-The Saga completes the technical order-creation workflow, but the domain `OrderStatus` remains `PENDING` for newly created orders. The code does not yet transition orders to `CONFIRMED` or `CANCELLED`. Payment integration must define and implement those transitions deliberately.
+The current Saga authorizes payments before confirming orders. Capture and refund
+are available as direct Payment Service operations but are not yet orchestrated
+by Order Service. Asynchronous messaging and a transactional outbox are also
+future work.

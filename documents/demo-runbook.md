@@ -2,7 +2,7 @@
 
 ## 1. Purpose
 
-This runbook demonstrates the functionality that currently exists. The Payment Service lifecycle and configurable simulated-provider outcomes are available locally, but Order Service integration, shipping and notifications are not implemented yet.
+This runbook demonstrates the functionality that currently exists. The Payment Service lifecycle, configurable simulated-provider outcomes and synchronous Order Service integration are available locally. Shipping and notifications are not implemented yet.
 
 Use a disposable product, inventory record and unique idempotency keys when running write operations.
 
@@ -169,8 +169,7 @@ The gateway should return HTTPS responses and expose only the intended API route
 
 The current demonstration does not include:
 
-- Order Service payment authorization and order confirmation.
-- Order confirmation after payment.
+- Payment capture and refund as part of the Order Service lifecycle.
 - Message broker delivery.
 - Shipment creation.
 - Notifications.

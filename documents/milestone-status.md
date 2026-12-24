@@ -2,9 +2,9 @@
 
 ## 1. Current checkpoint
 
-**As of:** 22 December 2026  
-**Current repository commit:** `7236e72`  
-**Current next milestone:** Finish Milestone 22 verification, then begin Milestone 23 — Production security hardening
+**As of:** 24 December 2026
+**Current repository commit:** Payment-backed Order Saga changes are verified locally in the working tree; no new commit has been recorded yet.
+**Current checkpoint:** Payment Service integration and recovery verification
 
 ## 2. Completed capabilities
 
@@ -13,9 +13,9 @@
 | Product Service | Complete | CRUD API, JPA persistence and live HTTP verification |
 | Inventory Service | Complete | Stock API, pessimistic locking and reservation/release protection |
 | Order Service | Complete for current scope | REST orchestration, order persistence and recovery scheduler |
-| Payment Service | In progress for current learning slice | Local payment lifecycle API, PostgreSQL persistence, idempotent operations and configurable simulated-provider success/decline behavior verified with `curl` |
+| Payment Service | Complete for current local learning slice | Local lifecycle API, PostgreSQL persistence, idempotent operations, simulated-provider success/decline behavior and Order Saga integration verified with `curl` |
 | Database isolation | Complete | Separate PostgreSQL database per service |
-| Saga/idempotency | Complete for current order flow | Durable idempotency records, request hashes, reservation UUIDs and compensation |
+| Saga/idempotency | Complete for current synchronous payment flow | Durable idempotency records, request hashes, reservation UUIDs, payment authorization, compensation and stale-workflow recovery |
 | Resilience | Complete for current downstream calls | Retry, circuit breaker, bulkhead and rate limiter in Order Service |
 | Containerization | Complete | Dockerfiles and Compose configurations |
 | CI verification | Complete | Three independent Maven verification jobs |
@@ -59,11 +59,12 @@ The current system can demonstrate:
 6. Inventory compensation and Saga recovery behavior.
 7. Resilience4j failure handling.
 8. HTTPS access through Nginx.
+9. Payment authorization before order confirmation.
+10. Provider-decline compensation and payment-outage recovery.
 
-The direct Payment Service lifecycle is now locally demonstrable. The full target demonstration is still missing:
+The direct Payment Service lifecycle and synchronous payment-backed Order Saga are locally demonstrable. The full target demonstration is still missing:
 
-- Order Service integration with payment authorization.
-- Order confirmation after payment.
+- Capture and refund orchestration from Order Service.
 - Shipment initiation.
 - Customer notifications.
 - Asynchronous event flow.
@@ -75,7 +76,7 @@ The recommended learning order remains:
 1. Finish Milestone 22 — Observability and monitoring verification.
 2. Milestone 23 — Production security hardening.
 3. Milestone 24 — Centralized logging and alerting.
-4. Milestone 25 — Payment Service (currently in progress).
+4. Complete the Payment Service local slice with an explicit capture/refund decision.
 5. Milestone 26 — Message broker and asynchronous communication.
 6. Milestone 27 — Complete Order Saga and transactional outbox.
 7. Milestone 28 — Shipping and Notification Services.

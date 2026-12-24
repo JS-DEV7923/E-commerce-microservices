@@ -32,7 +32,7 @@ Implemented and deployed:
 - Order Service
 - PostgreSQL database per service
 - Synchronous REST communication
-- Order Saga orchestration
+- Order Saga orchestration with payment authorization
 - Idempotency and inventory reservation protection
 - Payment Service lifecycle and idempotent payment operations (local learning slice)
 - Saga recovery scheduler
@@ -45,7 +45,7 @@ Implemented and deployed:
 
 Not yet implemented:
 
-- Order Service payment integration
+- Payment capture/refund orchestration from Order Service
 - Message broker or asynchronous events
 - Transactional outbox
 - Authentication and authorization

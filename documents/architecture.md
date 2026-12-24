@@ -13,9 +13,11 @@ flowchart LR
     Product[Product Service\n:8081]
     Inventory[Inventory Service\n:8082]
     Order[Order Service\n:8083]
+    Payment[Payment Service\n:8084 local]
     ProductDB[(product_db)]
     InventoryDB[(inventory_db)]
     OrderDB[(order_db)]
+    PaymentDB[(payment_db)]
     Prometheus[Prometheus\nlocal only]
     Grafana[Grafana\nlocal only]
 
@@ -27,8 +29,10 @@ flowchart LR
     Product --> ProductDB
     Inventory --> InventoryDB
     Order --> OrderDB
+    Payment --> PaymentDB
     Order -->|synchronous REST| Product
     Order -->|synchronous REST| Inventory
+    Order -->|synchronous REST| Payment
 
     Prometheus -->|scrapes /actuator/prometheus| Product
     Prometheus -->|scrapes /actuator/prometheus| Inventory
@@ -66,6 +70,14 @@ flowchart LR
 - Runs on port `8083`.
 - Owns the `orders` and `idempotency_records` tables in `order_db`.
 
+### Payment Service
+
+- Owns payment lifecycle state and idempotent payment operations.
+- Uses a configurable simulated provider for local success and decline scenarios.
+- Is called by Order Service during payment creation and authorization.
+- Runs locally on port `8084` for the current learning slice.
+- Owns the `payments` and `payment_operations` tables in `payment_db`.
+
 ## 4. Runtime topology
 
 ### Local Docker Compose
@@ -74,6 +86,7 @@ The root `docker-compose.yml` runs:
 
 - Three PostgreSQL 16.16 containers.
 - Three application containers.
+- Payment Service is currently run locally with Maven and is not yet included in the root Compose application services.
 - Prometheus `v3.5.0`.
 - Grafana `12.1.0`.
 

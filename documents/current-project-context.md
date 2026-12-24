@@ -2,12 +2,12 @@
 
 ## Verification record
 
-This page is a snapshot of the project as inspected on **22 December 2026**.
+This page is a snapshot of the project as verified on **24 December 2026**.
 
 | Source | Verified state |
 |---|---|
 | Local branch | `main` |
-| Local commit | `7236e72` — `Harden application containers and runtime configuration` |
+| Local commit | Payment-backed Order Saga changes are verified in the working tree; no new commit has been recorded yet |
 | EC2 branch/commit | `main` / `7236e72` |
 | EC2 host | Amazon Linux 2023, ARM64, approximately 1.8 GiB RAM, no swap |
 | EC2 repository | `/home/ec2-user/E-commerce-microservices` |
@@ -29,7 +29,7 @@ This is a Spring Boot microservices platform for a small e-commerce order flow:
 
 The services use Java 21, Spring Boot 4.2.0, Spring MVC, Spring Data JPA and PostgreSQL 16.16. The Order Service calls Product and Inventory synchronously using REST and applies Resilience4j policies to those calls.
 
-The current order workflow is deliberately smaller than the target architecture in the milestone notes. Payment Service now has a locally verified lifecycle API and configurable simulated-provider success/decline behavior, but it is not yet called by Order Service. Shipment, notification, broker, transactional outbox, authentication and distributed tracing are still future work.
+The current order workflow uses a synchronous payment-backed Saga: Product lookup, inventory reservation, pending order creation, payment creation, payment authorization and order confirmation. Provider decline compensates inventory, and payment outages remain recoverable through durable `PAYMENT_PENDING` state. Shipment, notification, broker, transactional outbox, authentication and distributed tracing are still future work.
 
 ## Repository map
 
@@ -138,6 +138,6 @@ Container hardening is therefore a completed current-scope improvement, not a re
 2. Implement Milestone 23 in small slices: first authentication, then password/token handling, then authorization tests, then secret storage and scans.
 3. Implement Milestone 24 with a correlation ID in the gateway and services before introducing a larger logging platform.
 4. Resolve the image-tag deployment gap and add a deployment/rollback exercise.
-5. Continue Milestone 25 by integrating Payment Service into the Order Saga while preserving idempotency and compensation semantics.
+5. Continue the local Payment Service slice by deciding how capture and refund should fit into the Order lifecycle, then move to asynchronous messaging and the transactional outbox.
 
 The target architecture in the milestone notes is a roadmap, not a description of the current deployment.
