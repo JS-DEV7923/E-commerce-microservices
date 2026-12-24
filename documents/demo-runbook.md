@@ -69,8 +69,13 @@ Expected result:
 
 - HTTP `201 Created`.
 - An order with a calculated `totalPrice`.
-- The order status is currently `PENDING`.
+- The order status is `CONFIRMED` after payment authorization.
+- The response contains a non-null `paymentId`.
 - Inventory decreases from 10 to 8.
+
+If the simulated provider is configured to decline authorization, the same
+endpoint returns HTTP `409 Conflict`, with an order whose status is
+`CANCELLED`. The Saga releases the inventory reservation in that case.
 
 ## 6. Prove idempotency
 

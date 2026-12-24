@@ -2,6 +2,7 @@ package com.ecommerce.order.controller;
 
 import com.ecommerce.order.dto.OrderRequest;
 import com.ecommerce.order.model.Order;
+import com.ecommerce.order.model.OrderStatus;
 import com.ecommerce.order.repository.OrderRepository;
 import com.ecommerce.order.service.OrderService;
 
@@ -44,8 +45,11 @@ public class OrderController {
         }
 
         Order order = orderService.createOrder(request, idempotencyKey);
+        HttpStatus responseStatus = order.getStatus() == OrderStatus.CONFIRMED
+                ? HttpStatus.CREATED
+                : HttpStatus.CONFLICT;
 
-        return ResponseEntity.status(HttpStatus.CREATED).body(order);
+        return ResponseEntity.status(responseStatus).body(order);
     }
 
     @GetMapping

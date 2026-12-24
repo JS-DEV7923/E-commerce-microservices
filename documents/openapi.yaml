@@ -215,7 +215,7 @@ paths:
               $ref: '#/components/schemas/OrderRequest'
       responses:
         '201':
-          description: Order created
+          description: Order created and payment authorized
           content:
             application/json:
               schema:
