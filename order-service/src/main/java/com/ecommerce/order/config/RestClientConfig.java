@@ -40,4 +40,14 @@ public class RestClientConfig {
                 .requestFactory(createRequestFactory())
                 .build();
     }
+
+    @Bean
+    public RestClient paymentRestClient(
+            @Value("${services.payment.base-url}") String baseUrl) {
+
+        return RestClient.builder()
+                .baseUrl(baseUrl)
+                .requestFactory(createRequestFactory())
+                .build();
+    }
 }
