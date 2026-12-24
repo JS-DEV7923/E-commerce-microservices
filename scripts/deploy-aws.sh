@@ -9,6 +9,13 @@ echo "Starting E-commerce deployment..."
 
 cd "$APP_DIR"
 
+# CI supplies an immutable commit-SHA tag. Keep latest only as a manual fallback.
+export ORDER_IMAGE_TAG="${ORDER_IMAGE_TAG:-latest}"
+export PAYMENT_IMAGE_TAG="${PAYMENT_IMAGE_TAG:-latest}"
+
+echo "Order Service image tag: $ORDER_IMAGE_TAG"
+echo "Payment Service image tag: $PAYMENT_IMAGE_TAG"
+
 # Ensure the EC2 environment configuration exists.
 if [ ! -f .env ]; then
     echo "ERROR: .env file not found."

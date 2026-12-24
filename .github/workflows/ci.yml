@@ -291,9 +291,12 @@ jobs:
         id: deploy
         env:
           EC2_INSTANCE_ID: ${{ vars.EC2_INSTANCE_ID }}
+          IMAGE_TAG: ${{ github.sha }}
         run: |
+          DEPLOY_COMMAND="sudo -u ec2-user bash -lc 'cd /home/ec2-user/E-commerce-microservices && git pull --ff-only origin main && ORDER_IMAGE_TAG=${IMAGE_TAG} PAYMENT_IMAGE_TAG=${IMAGE_TAG} bash scripts/deploy-aws.sh'"
+
           COMMANDS=$(jq -n \
-            --arg command "sudo -u ec2-user bash -lc 'cd /home/ec2-user/E-commerce-microservices && git pull --ff-only origin main && bash scripts/deploy-aws.sh'" \
+            --arg command "$DEPLOY_COMMAND" \
             '{commands: [$command]}')
 
           COMMAND_ID=$(aws ssm send-command \

@@ -65,14 +65,9 @@ After all service tests pass, the workflow:
 
 The deployment script pulls the image names from `docker-compose.aws.yml`, recreates the stack and checks all four application health endpoints for an `UP` response. AWS Compose now includes Payment Service and passes `PAYMENT_SERVICE_URL=http://payment-service:8084` to Order Service.
 
-### CI/CD issue to learn and fix next
+### CI/CD deployment tag strategy
 
-The current deployment path allows `ORDER_IMAGE_TAG` and `PAYMENT_IMAGE_TAG` to select the images built by a triggering commit. Until those variables are set to immutable SHA tags, their default is `latest` for the payment-backed Saga rollout. This should be resolved deliberately by choosing one strategy:
-
-- deploy an immutable commit-SHA tag and update the compose input during deployment; or
-- publish the exact release tag that the AWS compose file expects.
-
-Do not silently switch to `latest` for production deployment; immutable tags make rollback and learning easier.
+The deployment path now passes the triggering commit SHA as both `ORDER_IMAGE_TAG` and `PAYMENT_IMAGE_TAG`, so automated deployment uses immutable images produced by that CI run. Compose still defaults to `latest` only when deployment is run manually without explicit tags. Rollback is performed by rerunning the deployment with both variables set to a previously successful SHA.
 
 ## Live EC2 state
 

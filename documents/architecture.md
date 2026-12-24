@@ -157,8 +157,8 @@ The application property files deliberately do not contain database passwords. T
 - Prometheus and Grafana are local-only at this stage.
 - Public business traffic passes through Nginx; application ports are not publicly bound.
 
-The deployment pipeline currently publishes `latest` and commit-SHA image tags, while the AWS Compose file pins `hardening-20261222`. This is a deployment gap to resolve before the next feature release.
+The deployment pipeline publishes `latest` and commit-SHA image tags. Automated EC2 deployment passes the triggering commit SHA to Order and Payment Compose image tags, while `latest` remains a manual fallback.
 
 ## 8. Known future evolution
 
-The next major architectural change is the Payment Service. It must extend the existing Order Saga and idempotency model instead of introducing a separate, incompatible workflow. A later milestone may introduce asynchronous messaging and a transactional outbox after the payment workflow is understood and tested.
+The next major architectural change may introduce asynchronous messaging and a transactional outbox after the synchronous payment workflow is understood and tested.

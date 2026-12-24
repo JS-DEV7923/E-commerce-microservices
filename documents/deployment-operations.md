@@ -90,7 +90,7 @@ Never push to `main` without explicit approval. A push to `main` triggers the AW
 
 ### Image-tag review point
 
-The workflow publishes `latest` and commit-SHA tags to GHCR. AWS Compose allows `ORDER_IMAGE_TAG` and `PAYMENT_IMAGE_TAG` to select the deployed images, defaulting to `latest` for the payment-backed Saga rollout. Prefer setting both to an immutable commit-SHA tag after the first successful rollout, with an explicit rollback target.
+The workflow publishes `latest` and commit-SHA tags to GHCR. During an automated deployment, GitHub Actions passes the triggering commit SHA as both `ORDER_IMAGE_TAG` and `PAYMENT_IMAGE_TAG` to the EC2 deployment script. This makes the deployed images immutable and ties them to the source commit. Compose defaults to `latest` only for a manual deployment where no tag is supplied.
 
 ## 4. EC2 deployment
 
@@ -128,7 +128,7 @@ ORDER_IMAGE_TAG=<GHCR tag>
 PAYMENT_IMAGE_TAG=<GHCR tag>
 ```
 
-If the settings are absent, both default to `latest`. For a controlled release, set both to the same commit-SHA tag produced by CI before deploying. Payment is internal-only and is bound to loopback like the other application services; Order reaches it over the Compose network at `http://payment-service:8084`.
+If the settings are absent, both default to `latest`. The automated deployment sets both to the same commit-SHA tag produced by CI. To roll back manually, set both to a previously successful SHA before running `scripts/deploy-aws.sh`. Payment is internal-only and is bound to loopback like the other application services; Order reaches it over the Compose network at `http://payment-service:8084`.
 
 The live EC2 checkout also contains an untracked `docker-compose.aws.yml.pre-hardening-20261222` backup. It was not used by the running Compose project during the 22 December 2026 inspection.
 
@@ -250,5 +250,5 @@ sudo journalctl -u nginx --since "1 hour ago"
 
 - The EC2 host has approximately 2 GiB RAM, no swap and limited free memory.
 - Application containers do not define Docker healthchecks; the deployment script checks HTTP health instead.
-- CI publishes `latest` and SHA tags, while AWS Compose currently pins `hardening-20261222`. This tag strategy should be reconciled before the next feature deployment.
+- Automated deployment uses the triggering commit SHA for Order and Payment image tags; `latest` remains only as a manual fallback.
 - JPA currently uses `ddl-auto=update`; explicit database migrations are a future improvement.
