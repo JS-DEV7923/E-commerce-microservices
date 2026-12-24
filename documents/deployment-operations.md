@@ -62,7 +62,7 @@ The workflow is `.github/workflows/ci.yml`.
 
 ### Pull requests to `main`
 
-The workflow runs independent verification jobs for Product, Inventory and Order. Each job:
+The workflow runs independent verification jobs for Product, Inventory, Order and Payment. Each job:
 
 1. Starts a PostgreSQL 16.16 service container.
 2. Installs Java 21 Temurin.
@@ -72,7 +72,7 @@ The current test classes are context-load tests. They verify application startup
 
 ### Pushes to `main`
 
-After all three verification jobs pass, the workflow:
+After all four verification jobs pass, the workflow:
 
 1. Builds multi-platform images for `linux/amd64` and `linux/arm64`.
 2. Publishes images to GHCR.

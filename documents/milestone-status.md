@@ -18,7 +18,7 @@
 | Saga/idempotency | Complete for current synchronous payment flow | Durable idempotency records, request hashes, reservation UUIDs, payment authorization, compensation and stale-workflow recovery |
 | Resilience | Complete for current downstream calls | Retry, circuit breaker, bulkhead and rate limiter in Order Service |
 | Containerization | Complete | Dockerfiles and Compose configurations |
-| CI verification | Complete | Three independent Maven verification jobs |
+| CI verification | Complete | Four independent Maven verification jobs |
 | Image publishing | Complete | GHCR multi-platform images |
 | AWS deployment | Complete | GitHub OIDC, SSM and deployment script |
 | Observability | Partially complete | Actuator, Micrometer, Prometheus endpoints and local scrape config exist; live EC2 monitoring, dashboard verification and alerting are not complete |

@@ -50,7 +50,7 @@ The single workflow is `.github/workflows/ci.yml`.
 
 ### Pull requests and pushes to `main`
 
-Three independent jobs start PostgreSQL 16.16, install Temurin Java 21 and run `./mvnw -B clean verify` in the corresponding service directory.
+Four independent jobs start PostgreSQL 16.16, install Temurin Java 21 and run `./mvnw -B clean verify` in the corresponding service directory.
 
 ### Pushes to `main`
 
@@ -95,11 +95,11 @@ The EC2 checkout also contains an untracked file named `docker-compose.aws.yml.p
 The project has the instrumentation foundation:
 
 - Spring Actuator health endpoints.
-- Micrometer Prometheus registry in all three services.
+- Micrometer Prometheus registry in all four local services.
 - Prometheus endpoints exposed at `/actuator/prometheus`.
 - HTTP request histogram configuration.
 - Resilience4j configuration in Order Service for circuit breakers, retries, bulkhead and rate limiter.
-- A local Prometheus scrape configuration for all three services.
+- A local Prometheus scrape configuration for all four services.
 
 The project does not yet have verified monitoring completion:
 

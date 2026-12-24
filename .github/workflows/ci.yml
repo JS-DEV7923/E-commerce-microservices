@@ -126,6 +126,44 @@ jobs:
           DB_PASSWORD: ci_password
         run: ./mvnw -B clean verify
 
+  payment-service:
+    name: Payment Service Tests
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16.16
+        env:
+          POSTGRES_DB: payment_db
+          POSTGRES_USER: ecommerce_user
+          POSTGRES_PASSWORD: ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ecommerce_user -d payment_db"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Run Payment Service tests
+        working-directory: payment-service
+        env:
+          DB_URL: jdbc:postgresql://localhost:5432/payment_db
+          DB_USERNAME: ecommerce_user
+          DB_PASSWORD: ci_password
+        run: ./mvnw -B clean verify
+
   build-and-push:
     name: Build and Publish Docker Images
     runs-on: ubuntu-latest
@@ -134,6 +172,7 @@ jobs:
       - product-service
       - inventory-service
       - order-service
+      - payment-service
 
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
 
@@ -188,6 +227,16 @@ jobs:
             ghcr.io/js-dev7923/ecommerce-order-service:latest
             ghcr.io/js-dev7923/ecommerce-order-service:${{ github.sha }}
 
+      - name: Build and push Payment Service
+        uses: docker/build-push-action@v6
+        with:
+          context: ./payment-service
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: |
+            ghcr.io/js-dev7923/ecommerce-payment-service:latest
+            ghcr.io/js-dev7923/ecommerce-payment-service:${{ github.sha }}
+
   deploy-to-ec2:
     name: Deploy to AWS EC2
     runs-on: ubuntu-latest
@@ -199,7 +248,7 @@ jobs:
       contents: read
       id-token: write
 
-    timeout-minutes: 15
+    timeout-minutes: 20
 
     steps:
       - name: Debug GitHub OIDC claims
