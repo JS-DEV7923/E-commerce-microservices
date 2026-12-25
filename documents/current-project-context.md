@@ -98,12 +98,13 @@ The project has the instrumentation foundation:
 - Resilience4j configuration in Order Service for circuit breakers, retries, bulkhead and rate limiter.
 - A local Prometheus scrape configuration for all four services.
 - Local Prometheus alert rules for service availability and sustained HTTP 5xx rates.
+- The existing eight-panel Grafana dashboard exported to `monitoring/grafana/dashboards/ecommerce-overview.json` and provisioned on local startup.
 
 The project does not yet have verified monitoring completion:
 
 - Prometheus and Grafana run in the local Compose stack, not in the EC2 stack.
-- No dashboard provisioning files are present in the repository.
-- No Grafana dashboard provisioning or Alertmanager notification configuration is present in the repository.
+- Grafana dashboard and datasource provisioning are present for the local stack.
+- No Alertmanager notification configuration is present in the repository.
 - No centralized structured logging, correlation ID, or distributed tracing implementation is present.
 - The live EC2 host exposes the application metric endpoints only on loopback; there is currently no collector running there.
 

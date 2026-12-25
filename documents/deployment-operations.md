@@ -186,8 +186,9 @@ Local monitoring uses:
 - Micrometer HTTP request histograms.
 - Resilience4j metrics from the Order Service.
 - Local Prometheus alert rules for scrape-target availability and elevated HTTP 5xx rates.
+- The existing eight-panel Grafana dashboard, provisioned from `monitoring/grafana/`.
 
-Prometheus and Grafana are not deployed to the 2 GiB EC2 instance. The live application endpoints are available on loopback, but no collector is currently running there. The repository does not yet contain Grafana dashboard provisioning or Alertmanager configuration. Treat Milestone 22 as partially complete until the local rules are validated and dashboard/notification decisions are recorded.
+Prometheus and Grafana are not deployed to the 2 GiB EC2 instance. The live application endpoints are available on loopback, but no collector is currently running there. The repository contains Grafana datasource and dashboard provisioning, but not Alertmanager notification configuration. Treat Milestone 22 as partially complete until the provisioned dashboard and local rules are verified after a clean startup.
 
 ## 8. Routine health checks
 

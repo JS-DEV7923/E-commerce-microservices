@@ -22,14 +22,14 @@
 | Image publishing | Complete | GHCR multi-platform images |
 | AWS deployment | Complete | GitHub OIDC, SSM and deployment script |
 | Database migrations | Complete for current scope | Order Service Flyway baseline and `V1` migration verified locally and on EC2 |
-| Observability | Partially complete | Actuator, Micrometer, Prometheus endpoints, local scrape config and two alert rules exist; dashboard and live alert verification are not complete |
+| Observability | Partially complete | Actuator, Micrometer, Prometheus endpoints, two alert rules and a provisioned local Grafana dashboard exist; live dashboard and alert verification are not complete |
 | Security hardening | Complete for current scope | Non-root containers, dropped capabilities, read-only root filesystems, loopback bindings and SSH hardening |
 | Centralized logging/alerting | Planned | No structured logging, correlation IDs, centralized log collector or alert rules are present in the repository |
 | HTTPS gateway | Complete | Nginx, Let's Encrypt, rate limiting and security headers |
 
 ## 3. Milestone 22 status
 
-The instrumentation foundation is present in all four services. The repository now contains two local Prometheus alert rules: service-target availability and sustained HTTP 5xx rate. Grafana dashboard provisioning and Alertmanager notification delivery are not yet present, and the AWS Compose file intentionally does not start Prometheus or Grafana. The live EC2 inspection confirmed that all four application metric endpoints respond on loopback but no collector is running there.
+The instrumentation foundation is present in all four services. The repository now contains two local Prometheus alert rules—service-target availability and sustained HTTP 5xx rate—and the existing eight-panel Grafana dashboard is provisioned from the repository. Alertmanager notification delivery is not yet present, and the AWS Compose file intentionally does not start Prometheus or Grafana. The live EC2 inspection confirmed that all four application metric endpoints respond on loopback but no collector is running there.
 
 The remaining hands-on work is to verify local metric coverage, build or record a useful dashboard, define actionable alerts, and decide what—if anything—should run on the resource-constrained EC2 host. Flyway is now deployed for the Order Service; future schema changes must be added as new versioned migrations.
 
