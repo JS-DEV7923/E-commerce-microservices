@@ -152,14 +152,14 @@ The `idempotency_records` table has a PostgreSQL `CHECK` constraint that
 whitelists the values of `status`. Adding Java enum values does not update an
 existing PostgreSQL check constraint when `ddl-auto=update` is enabled.
 
-When upgrading an existing local order database to the payment-aware Saga,
-run the manual migration at:
+When upgrading an existing order database to the payment-aware Saga, Flyway
+automatically applies the versioned migration at:
 
 ```text
-order-service/src/main/resources/db/manual/20261224_add_payment_saga_statuses.sql
+order-service/src/main/resources/db/migration/V1__allow_payment_saga_statuses.sql
 ```
 
-The migration adds `PAYMENT_PENDING` and `PAYMENT_AUTHORIZED` while preserving
-all existing status values. It is intentionally manual for this learning
-stage; the project should adopt Flyway or Liquibase before production
-deployments.
+Existing databases are baselined at Flyway version `0`, then the migration
+adds `PAYMENT_PENDING` and `PAYMENT_AUTHORIZED` while preserving all existing
+status values. Fresh learning-environment databases continue to be bootstrapped
+by Hibernate, and the migration safely does nothing until the table exists.
