@@ -2,13 +2,13 @@
 
 ## Verification record
 
-This page is a snapshot of the project as verified on **24 December 2026**.
+This page is a snapshot of the project as verified on **25 December 2026**.
 
 | Source | Verified state |
 |---|---|
 | Local branch | `main` |
-| Local commit | Payment-backed Order Saga changes are verified in the working tree; no new commit has been recorded yet |
-| EC2 branch/commit | `main` / `7236e72` |
+| Local commit | `main` / `b277b5d` — Flyway schema management |
+| EC2 branch/commit | `main` / `b277b5d` deployed successfully through GitHub Actions |
 | EC2 host | Amazon Linux 2023, ARM64, approximately 1.8 GiB RAM, no swap |
 | EC2 repository | `/home/ec2-user/E-commerce-microservices` |
 | EC2 public edge | Nginx on ports `80` and `443` |
@@ -40,7 +40,7 @@ The current order workflow uses a synchronous payment-backed Saga: Product looku
 - `.github/workflows/ci.yml`: test, image publication and EC2 deployment pipeline.
 - `scripts/deploy-aws.sh`: EC2 pull, restart and health-gate script.
 - `backups/`: checked-in PostgreSQL dump files; treat these as data artifacts and verify their handling before sharing the repository.
-- `documents/`: current-state documentation package. It is currently untracked in the local worktree and was therefore not present on EC2 during this inspection.
+- `documents/`: current-state documentation package, including Flyway migration notes and the operational runbook.
 
 Each service currently has one Spring context-load test. The test suite is a useful CI smoke check, but it is not yet comprehensive business, integration, contract or end-to-end coverage.
 
@@ -71,12 +71,14 @@ The deployment path now passes the triggering commit SHA as both `ORDER_IMAGE_TA
 
 ## Live EC2 state
 
-At inspection time the host reported:
+After the Flyway deployment, the host reported:
 
 - all three PostgreSQL containers healthy;
-- all three application containers running the `hardening-20261222` GHCR images;
+- four application containers running: Product and Inventory on the `hardening-20261222` images, Order and Payment on the deployed commit-SHA images;
 - application health endpoints returning HTTP 200;
-- all three `/actuator/prometheus` endpoints returning HTTP 200;
+- Order Service Flyway baseline `0` and migration `1` recorded successfully in `flyway_schema_history`;
+- the `idempotency_records` constraint accepting the payment Saga states;
+- all four `/actuator/prometheus` endpoints returning HTTP 200;
 - Nginx active on ports 80 and 443;
 - the Certbot renewal timer active;
 - no Prometheus or Grafana containers and no listeners on ports 9090 or 3000;

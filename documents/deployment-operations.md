@@ -121,7 +121,7 @@ Normal deployments use SSM rather than SSH.
 
 ### Current AWS Compose behavior
 
-The repository AWS Compose file now defines four PostgreSQL containers and four application containers. The next deployment will add Payment to EC2. Product and Inventory remain on the known hardening tag. Order and Payment use these optional `.env` settings:
+The repository AWS Compose file defines four PostgreSQL containers and four application containers, including Payment Service. Product and Inventory remain on the known hardening tag. Order and Payment use these optional `.env` settings:
 
 ```text
 ORDER_IMAGE_TAG=<GHCR tag>
@@ -129,6 +129,8 @@ PAYMENT_IMAGE_TAG=<GHCR tag>
 ```
 
 If the settings are absent, both default to `latest`. The automated deployment sets both to the same commit-SHA tag produced by CI. To roll back manually, set both to a previously successful SHA before running `scripts/deploy-aws.sh`. Payment is internal-only and is bound to loopback like the other application services; Order reaches it over the Compose network at `http://payment-service:8084`.
+
+The Order Service uses Flyway for versioned schema changes. Existing databases are baselined at version `0`, then `V1__allow_payment_saga_statuses.sql` is applied. The EC2 deployment was verified with successful `flyway_schema_history` records for both versions. `spring.jpa.hibernate.ddl-auto=update` remains temporarily enabled so fresh learning-environment databases can still bootstrap; future work can move complete schema ownership to Flyway and change this to `validate`.
 
 The live EC2 checkout also contains an untracked `docker-compose.aws.yml.pre-hardening-20261222` backup. It was not used by the running Compose project during the 22 December 2026 inspection.
 
@@ -251,4 +253,4 @@ sudo journalctl -u nginx --since "1 hour ago"
 - The EC2 host has approximately 2 GiB RAM, no swap and limited free memory.
 - Application containers do not define Docker healthchecks; the deployment script checks HTTP health instead.
 - Automated deployment uses the triggering commit SHA for Order and Payment image tags; `latest` remains only as a manual fallback.
-- JPA currently uses `ddl-auto=update`; explicit database migrations are a future improvement.
+- JPA currently uses `ddl-auto=update` as a transitional fresh-database bootstrap; existing database changes are now managed by Flyway.

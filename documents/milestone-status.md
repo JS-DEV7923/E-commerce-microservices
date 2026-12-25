@@ -2,9 +2,9 @@
 
 ## 1. Current checkpoint
 
-**As of:** 24 December 2026
-**Current repository commit:** Payment-backed Order Saga changes are verified locally in the working tree; no new commit has been recorded yet.
-**Current checkpoint:** Payment Service integration and recovery verification
+**As of:** 25 December 2026
+**Current repository commit:** `b277b5d` — Flyway schema management is committed, published and deployed to EC2.
+**Current checkpoint:** Flyway deployment verified; Observability and monitoring is the next hands-on slice
 
 ## 2. Completed capabilities
 
@@ -21,6 +21,7 @@
 | CI verification | Complete | Four independent Maven verification jobs |
 | Image publishing | Complete | GHCR multi-platform images |
 | AWS deployment | Complete | GitHub OIDC, SSM and deployment script |
+| Database migrations | Complete for current scope | Order Service Flyway baseline and `V1` migration verified locally and on EC2 |
 | Observability | Partially complete | Actuator, Micrometer, Prometheus endpoints and local scrape config exist; live EC2 monitoring, dashboard verification and alerting are not complete |
 | Security hardening | Complete for current scope | Non-root containers, dropped capabilities, read-only root filesystems, loopback bindings and SSH hardening |
 | Centralized logging/alerting | Planned | No structured logging, correlation IDs, centralized log collector or alert rules are present in the repository |
@@ -30,7 +31,7 @@
 
 The instrumentation foundation is present in all three services. The current repository has no Grafana dashboard provisioning, Prometheus alert rules or Alertmanager configuration, and the AWS Compose file intentionally does not start Prometheus or Grafana. The live EC2 inspection confirmed that all three application metric endpoints respond on loopback but no collector is running there.
 
-The remaining hands-on work is to verify local metric coverage, build or record a useful dashboard, define actionable alerts, and decide what—if anything—should run on the resource-constrained EC2 host.
+The remaining hands-on work is to verify local metric coverage, build or record a useful dashboard, define actionable alerts, and decide what—if anything—should run on the resource-constrained EC2 host. Flyway is now deployed for the Order Service; future schema changes must be added as new versioned migrations.
 
 ## 4. Milestone 39 documentation delivered
 
