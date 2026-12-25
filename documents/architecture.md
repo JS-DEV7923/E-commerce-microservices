@@ -157,7 +157,7 @@ The application property files deliberately do not contain database passwords. T
 - Prometheus and Grafana are local-only at this stage.
 - Public business traffic passes through Nginx; application ports are not publicly bound.
 
-The deployment pipeline publishes `latest` and commit-SHA image tags. Automated EC2 deployment passes the triggering commit SHA to Order and Payment Compose image tags, while `latest` remains a manual fallback.
+The deployment pipeline publishes `latest` and commit-SHA image tags. Automated EC2 deployment passes the triggering commit SHA to all four Compose image tags, while service-specific defaults remain manual fallbacks.
 
 ## 8. Known future evolution
 

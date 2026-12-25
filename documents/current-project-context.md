@@ -12,7 +12,8 @@ This page is a snapshot of the project as verified on **25 December 2026**.
 | EC2 host | Amazon Linux 2023, ARM64, approximately 1.8 GiB RAM, no swap |
 | EC2 repository | `/home/ec2-user/E-commerce-microservices` |
 | EC2 public edge | Nginx on ports `80` and `443` |
-| Application ports | `127.0.0.1:8081`, `127.0.0.1:8082`, `127.0.0.1:8083`, `127.0.0.1:8084` |
+| Application API ports | `127.0.0.1:8081`, `127.0.0.1:8082`, `127.0.0.1:8083`, `127.0.0.1:8084` |
+| Management ports | `18081`–`18084` for health and Prometheus; loopback by default |
 
 The inspection used read-only repository, Docker, systemd and HTTP commands. No secret values were read or recorded.
 
@@ -63,11 +64,11 @@ After all service tests pass, the workflow:
 5. Runs `git pull --ff-only origin main` and `bash scripts/deploy-aws.sh` on the host.
 6. Polls the SSM command result and fails the workflow when deployment does not succeed.
 
-The deployment script pulls the image names from `docker-compose.aws.yml`, recreates the stack and checks all four application health endpoints for an `UP` response. AWS Compose now includes Payment Service and passes `PAYMENT_SERVICE_URL=http://payment-service:8084` to Order Service.
+The deployment script pulls the image names from `docker-compose.aws.yml`, recreates the stack and checks all four dedicated management health endpoints for an `UP` response. AWS Compose now includes Payment Service and passes `PAYMENT_SERVICE_URL=http://payment-service:8084` to Order Service. The optional `MANAGEMENT_BIND_ADDRESS` setting controls whether management ports remain loopback-only or become reachable through the private network after a monitoring security group is configured.
 
 ### CI/CD deployment tag strategy
 
-The deployment path now passes the triggering commit SHA as both `ORDER_IMAGE_TAG` and `PAYMENT_IMAGE_TAG`, so automated deployment uses immutable images produced by that CI run. Compose still defaults to `latest` only when deployment is run manually without explicit tags. Rollback is performed by rerunning the deployment with both variables set to a previously successful SHA.
+The deployment path now passes the triggering commit SHA as `PRODUCT_IMAGE_TAG`, `INVENTORY_IMAGE_TAG`, `ORDER_IMAGE_TAG` and `PAYMENT_IMAGE_TAG`, so automated deployment uses immutable images produced by that CI run. Compose keeps service-specific defaults when deployment is run manually without explicit tags. Rollback is performed by rerunning the deployment with all four variables set to a previously successful SHA.
 
 ## Live EC2 state
 
@@ -100,7 +101,7 @@ The project has the instrumentation foundation:
 - Local Prometheus alert rules for service availability and sustained HTTP 5xx rates.
 - The existing eight-panel Grafana dashboard exported to `monitoring/grafana/dashboards/ecommerce-overview.json` and provisioned on local startup.
 
-The project does not yet have verified monitoring completion:
+The local monitoring slice is verified; the following boundaries remain:
 
 - Prometheus and Grafana run in the local Compose stack, not in the EC2 stack.
 - Grafana dashboard and datasource provisioning are present for the local stack.
@@ -108,7 +109,7 @@ The project does not yet have verified monitoring completion:
 - No centralized structured logging, correlation ID, or distributed tracing implementation is present.
 - The live EC2 host exposes the application metric endpoints only on loopback; there is currently no collector running there.
 
-This is the correct interpretation of Milestone 22: instrumentation and initial alert rules exist, but rule validation, dashboard creation and notification decisions are still hands-on tasks.
+This is the correct interpretation of Milestone 22: local instrumentation, alert rules and dashboard provisioning are complete for the current learning scope. Alertmanager notifications and EC2-side monitoring are intentionally deferred.
 
 ## Security status
 
@@ -133,8 +134,7 @@ Container hardening is therefore a completed current-scope improvement, not a re
 
 ## Recommended slow learning sequence
 
-1. Finish Milestone 22 by opening the local Grafana instance, confirming the three scrape targets, identifying the useful JVM/HTTP/Resilience4j metrics, and writing one or two actionable alert rules. Decide explicitly whether monitoring stays local for the 2 GiB EC2 host.
-2. Implement Milestone 23 in small slices: first authentication, then password/token handling, then authorization tests, then secret storage and scans.
+1. Implement Milestone 23 in small slices: first authentication, then password/token handling, then authorization tests, then secret storage and scans.
 3. Implement Milestone 24 with a correlation ID in the gateway and services before introducing a larger logging platform.
 4. Resolve the image-tag deployment gap and add a deployment/rollback exercise.
 5. Continue the local Payment Service slice by deciding how capture and refund should fit into the Order lifecycle, then move to asynchronous messaging and the transactional outbox.

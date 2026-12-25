@@ -37,10 +37,10 @@ This starts the databases, applications, Prometheus and Grafana.
 ### Verify local services
 
 ```bash
-curl http://127.0.0.1:8081/actuator/health
-curl http://127.0.0.1:8082/actuator/health
-curl http://127.0.0.1:8083/actuator/health
-curl http://127.0.0.1:8084/actuator/health
+curl http://127.0.0.1:18081/actuator/health
+curl http://127.0.0.1:18082/actuator/health
+curl http://127.0.0.1:18083/actuator/health
+curl http://127.0.0.1:18084/actuator/health
 ```
 
 Expected result:
@@ -90,7 +90,7 @@ Never push to `main` without explicit approval. A push to `main` triggers the AW
 
 ### Image-tag review point
 
-The workflow publishes `latest` and commit-SHA tags to GHCR. During an automated deployment, GitHub Actions passes the triggering commit SHA as both `ORDER_IMAGE_TAG` and `PAYMENT_IMAGE_TAG` to the EC2 deployment script. This makes the deployed images immutable and ties them to the source commit. Compose defaults to `latest` only for a manual deployment where no tag is supplied.
+The workflow publishes `latest` and commit-SHA tags to GHCR. During an automated deployment, GitHub Actions passes the triggering commit SHA as `PRODUCT_IMAGE_TAG`, `INVENTORY_IMAGE_TAG`, `ORDER_IMAGE_TAG` and `PAYMENT_IMAGE_TAG` to the EC2 deployment script. This makes all four deployed images immutable and ties them to the source commit. Compose keeps service-specific defaults for a manual deployment where no tag is supplied.
 
 ## 4. EC2 deployment
 
@@ -116,21 +116,25 @@ Normal deployments use SSM rather than SSH.
 1. Requires the EC2 `.env` file.
 2. Pulls images using `docker-compose.aws.yml`.
 3. Runs `docker compose up -d --remove-orphans`.
-4. Polls `127.0.0.1:8081`, `8082`, `8083` and `8084` health endpoints.
+4. Polls the dedicated management ports `127.0.0.1:18081`, `18082`, `18083` and `18084`.
 5. Fails if any service does not report `UP` within the retry window.
 
 ### Current AWS Compose behavior
 
-The repository AWS Compose file defines four PostgreSQL containers and four application containers, including Payment Service. Product and Inventory remain on the known hardening tag. Order and Payment use these optional `.env` settings:
+The repository AWS Compose file defines four PostgreSQL containers and four application containers, including Payment Service. All four application images can be selected with these optional `.env` settings:
 
 ```text
+PRODUCT_IMAGE_TAG=<GHCR tag>
+INVENTORY_IMAGE_TAG=<GHCR tag>
 ORDER_IMAGE_TAG=<GHCR tag>
 PAYMENT_IMAGE_TAG=<GHCR tag>
 ```
 
-If the settings are absent, both default to `latest`. The automated deployment sets both to the same commit-SHA tag produced by CI. To roll back manually, set both to a previously successful SHA before running `scripts/deploy-aws.sh`. Payment is internal-only and is bound to loopback like the other application services; Order reaches it over the Compose network at `http://payment-service:8084`.
+If the settings are absent, Product and Inventory default to `hardening-20261222`, while Order and Payment default to `latest`. The automated deployment sets all four to the same commit-SHA tag produced by CI. To roll back manually, set all four to a previously successful SHA before running `scripts/deploy-aws.sh`. Payment is internal-only and is bound to loopback like the other application services; Order reaches it over the Compose network at `http://payment-service:8084`.
 
 The Order Service uses Flyway for versioned schema changes. Existing databases are baselined at version `0`, then `V1__allow_payment_saga_statuses.sql` is applied. The EC2 deployment was verified with successful `flyway_schema_history` records for both versions. `spring.jpa.hibernate.ddl-auto=update` remains temporarily enabled so fresh learning-environment databases can still bootstrap; future work can move complete schema ownership to Flyway and change this to `validate`.
+
+Application APIs remain on ports `8081`–`8084`. Actuator health and Prometheus endpoints use management ports `18081`–`18084`. `MANAGEMENT_BIND_ADDRESS` defaults to `127.0.0.1`; after a monitoring host and security-group rule are ready, the EC2 `.env` can set it to the application host's private interface so only the monitoring security group can scrape those ports.
 
 The live EC2 checkout also contains an untracked `docker-compose.aws.yml.pre-hardening-20261222` backup. It was not used by the running Compose project during the 22 December 2026 inspection.
 
@@ -188,7 +192,7 @@ Local monitoring uses:
 - Local Prometheus alert rules for scrape-target availability and elevated HTTP 5xx rates.
 - The existing eight-panel Grafana dashboard, provisioned from `monitoring/grafana/`.
 
-Prometheus and Grafana are not deployed to the 2 GiB EC2 instance. The live application endpoints are available on loopback, but no collector is currently running there. The repository contains Grafana datasource and dashboard provisioning, but not Alertmanager notification configuration. Treat Milestone 22 as partially complete until the provisioned dashboard and local rules are verified after a clean startup.
+Prometheus and Grafana are not deployed to the 2 GiB EC2 instance. The live application endpoints are available on loopback, but no collector is currently running there. The repository contains Grafana datasource, dashboard and Prometheus alert-rule provisioning, but not Alertmanager notification configuration. The local Milestone 22 monitoring slice has been verified; EC2-side monitoring is intentionally deferred because of the host memory limit.
 
 ## 8. Routine health checks
 
@@ -202,7 +206,7 @@ docker compose --env-file .env -f docker-compose.aws.yml ps
 ### Application health
 
 ```bash
-for port in 8081 8082 8083 8084; do
+for port in 18081 18082 18083 18084; do
   curl -fsS "http://127.0.0.1:${port}/actuator/health"
 done
 ```
@@ -254,5 +258,5 @@ sudo journalctl -u nginx --since "1 hour ago"
 
 - The EC2 host has approximately 2 GiB RAM, no swap and limited free memory.
 - Application containers do not define Docker healthchecks; the deployment script checks HTTP health instead.
-- Automated deployment uses the triggering commit SHA for Order and Payment image tags; `latest` remains only as a manual fallback.
+- Automated deployment uses the triggering commit SHA for all four application image tags; service-specific defaults remain only as manual fallbacks.
 - JPA currently uses `ddl-auto=update` as a transitional fresh-database bootstrap; existing database changes are now managed by Flyway.

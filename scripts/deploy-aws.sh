@@ -9,10 +9,15 @@ echo "Starting E-commerce deployment..."
 
 cd "$APP_DIR"
 
-# CI supplies an immutable commit-SHA tag. Keep latest only as a manual fallback.
+# CI supplies immutable commit-SHA tags. Service-specific defaults remain available
+# for a manual deployment when a tag is not supplied.
 export ORDER_IMAGE_TAG="${ORDER_IMAGE_TAG:-latest}"
 export PAYMENT_IMAGE_TAG="${PAYMENT_IMAGE_TAG:-latest}"
+export PRODUCT_IMAGE_TAG="${PRODUCT_IMAGE_TAG:-hardening-20261222}"
+export INVENTORY_IMAGE_TAG="${INVENTORY_IMAGE_TAG:-hardening-20261222}"
 
+echo "Product Service image tag: $PRODUCT_IMAGE_TAG"
+echo "Inventory Service image tag: $INVENTORY_IMAGE_TAG"
 echo "Order Service image tag: $ORDER_IMAGE_TAG"
 echo "Payment Service image tag: $PAYMENT_IMAGE_TAG"
 
@@ -55,9 +60,9 @@ check_health() {
     return 1
 }
 
-check_health "Product Service" 8081
-check_health "Inventory Service" 8082
-check_health "Order Service" 8083
-check_health "Payment Service" 8084
+check_health "Product Service" 18081
+check_health "Inventory Service" 18082
+check_health "Order Service" 18083
+check_health "Payment Service" 18084
 
 echo "All services deployed and healthy."
