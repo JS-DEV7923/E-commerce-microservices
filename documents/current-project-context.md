@@ -36,7 +36,8 @@ The current order workflow uses a synchronous payment-backed Saga: Product looku
 
 - `product-service/`, `inventory-service/`, `order-service/`, `payment-service/`: service source and runtime configuration. Payment Service is now buildable and runnable through the root local Compose stack.
 - `docker-compose.yml`: local application, database, Prometheus and Grafana stack.
-- `docker-compose.aws.yml`: EC2 application and database stack; monitoring is intentionally omitted.
+- `docker-compose.aws.yml`: application and database stack on the application EC2 host.
+- `docker-compose.monitoring.aws.yml`: separate monitoring-host Prometheus and Grafana stack; not deployed yet.
 - `monitoring/`: local Prometheus Compose file and scrape configuration.
 - `.github/workflows/ci.yml`: test, image publication and EC2 deployment pipeline.
 - `scripts/deploy-aws.sh`: EC2 pull, restart and health-gate script.
@@ -107,7 +108,7 @@ The local monitoring slice is verified; the following boundaries remain:
 - Grafana dashboard and datasource provisioning are present for the local stack.
 - No Alertmanager notification configuration is present in the repository.
 - No centralized structured logging, correlation ID, or distributed tracing implementation is present.
-- The live EC2 host exposes the application metric endpoints only on loopback; there is currently no collector running there.
+- The application EC2 host exposes management endpoints on loopback by default; the separate monitoring host is not deployed yet.
 
 This is the correct interpretation of Milestone 22: local instrumentation, alert rules and dashboard provisioning are complete for the current learning scope. Alertmanager notifications and EC2-side monitoring are intentionally deferred.
 

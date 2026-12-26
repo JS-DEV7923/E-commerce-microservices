@@ -18,6 +18,7 @@ This directory documents the system that currently exists. It is intentionally s
 | [Data Model](data-model.md) | Service-owned database entities and relationships |
 | [OpenAPI Contract](openapi.yaml) | Machine-readable REST contract for the current APIs |
 | [Deployment and Operations](deployment-operations.md) | Local setup, CI/CD, EC2, Docker, Nginx, TLS and operational checks |
+| [AWS Monitoring Host](monitoring-aws.md) | Separate EC2 Prometheus/Grafana stack, private scraping and public HTTPS design |
 | [Milestone Status](milestone-status.md) | What is complete, verified, next, and intentionally not implemented |
 | [Current Demonstration Runbook](demo-runbook.md) | Hands-on demonstration of the functionality currently available |
 | [Payment Service](payment-service.md) | Local payment lifecycle, idempotency rules and `curl` examples |
@@ -39,7 +40,7 @@ Implemented and deployed:
 - Resilience4j retry, circuit breaker, bulkhead and rate limiter behavior
 - Docker Compose deployment on AWS EC2
 - GitHub Actions CI/CD with GHCR, GitHub OIDC and AWS SSM
-- Prometheus/Grafana instrumentation available locally; EC2 monitoring not deployed
+- Prometheus/Grafana instrumentation available locally; AWS monitoring-host configuration prepared but not deployed
 - Nginx HTTPS gateway with rate limiting and security headers
 - Container hardening and SSH hardening
 

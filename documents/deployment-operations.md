@@ -192,7 +192,7 @@ Local monitoring uses:
 - Local Prometheus alert rules for scrape-target availability and elevated HTTP 5xx rates.
 - The existing eight-panel Grafana dashboard, provisioned from `monitoring/grafana/`.
 
-Prometheus and Grafana are not deployed to the 2 GiB EC2 instance. The live application endpoints are available on loopback, but no collector is currently running there. The repository contains Grafana datasource, dashboard and Prometheus alert-rule provisioning, but not Alertmanager notification configuration. The local Milestone 22 monitoring slice has been verified; EC2-side monitoring is intentionally deferred because of the host memory limit.
+Prometheus and Grafana are not deployed to the application EC2 instance. The separate monitoring-host configuration is available in `docker-compose.monitoring.aws.yml` and `documents/monitoring-aws.md`. The live application management endpoints remain loopback-only until `MANAGEMENT_BIND_ADDRESS` is changed after the monitoring security-group rule is ready. The repository contains Grafana datasource, dashboard and Prometheus alert-rule provisioning, but not Alertmanager notification configuration.
 
 ## 8. Routine health checks
 

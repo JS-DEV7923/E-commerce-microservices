@@ -1,0 +1,41 @@
+services:
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    container_name: ecommerce-monitoring-prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    extra_hosts:
+      - "application-host:${APPLICATION_EC2_PRIVATE_IP:?APPLICATION_EC2_PRIVATE_IP must be set}"
+    volumes:
+      - ./monitoring/prometheus/prometheus.aws.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/rules:/etc/prometheus/rules:ro
+      - monitoring-prometheus-data:/prometheus
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-14d}"
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    container_name: ecommerce-monitoring-grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - monitoring-grafana-data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD must be set}
+      GF_SECURITY_COOKIE_SECURE: "true"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_DOMAIN: ${GRAFANA_DOMAIN:?GRAFANA_DOMAIN must be set}
+      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:?GRAFANA_ROOT_URL must be set}
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+volumes:
+  monitoring-prometheus-data:
+  monitoring-grafana-data:
