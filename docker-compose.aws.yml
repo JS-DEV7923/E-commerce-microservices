@@ -73,6 +73,8 @@ services:
       DB_URL: jdbc:postgresql://product-db:5432/product_db
       DB_USERNAME: ${POSTGRES_USER}
       DB_PASSWORD: ${POSTGRES_PASSWORD}
+      APP_SECURITY_ENABLED: ${APP_SECURITY_ENABLED:-false}
+      APP_SECURITY_JWT_ISSUER_URI: ${APP_SECURITY_JWT_ISSUER_URI:-}
       JAVA_TOOL_OPTIONS: "-Xms64m -Xmx256m"
     depends_on:
       product-db:

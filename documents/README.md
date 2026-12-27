@@ -22,6 +22,7 @@ This directory documents the system that currently exists. It is intentionally s
 | [Milestone Status](milestone-status.md) | What is complete, verified, next, and intentionally not implemented |
 | [Current Demonstration Runbook](demo-runbook.md) | Hands-on demonstration of the functionality currently available |
 | [Payment Service](payment-service.md) | Local payment lifecycle, idempotency rules and `curl` examples |
+| [Application Security](security.md) | First JWT resource-server slice, Keycloak/Cognito issuer configuration and manual verification |
 | [Architecture Decision Records](adr/README.md) | Decisions and the reasoning behind the current architecture |
 
 ## Current scope
