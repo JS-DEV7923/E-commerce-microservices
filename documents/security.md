@@ -72,3 +72,31 @@ Authorization: Bearer <access-token>
 
 AWS Cognito configuration will be added after the local Keycloak flow is
 understood and verified.
+
+## Service-to-service authentication slice
+
+Order Service uses the OAuth2 client-credentials grant for Inventory Service.
+When enabled, it obtains a machine token and sends it only to the Inventory
+Service `reserve` and `release` endpoints.
+
+```dotenv
+INTERNAL_AUTH_ENABLED=true
+INTERNAL_AUTH_REGISTRATION_ID=inventory-client
+INTERNAL_AUTH_CLIENT_ID=order-service
+INTERNAL_AUTH_CLIENT_SECRET=<client-secret>
+INTERNAL_AUTH_TOKEN_URI=<provider-token-uri>
+INTERNAL_AUTH_SCOPE=inventory.write
+```
+
+Inventory requires the `inventory.write` scope for reservation and release.
+The application security flag and issuer URI must also be enabled for
+Inventory:
+
+```dotenv
+APP_SECURITY_ENABLED=true
+APP_SECURITY_JWT_ISSUER_URI=<issuer-uri>
+```
+
+Keep both flags disabled until the identity-provider client is configured.
+Otherwise the Order Saga would send unauthenticated calls to a protected
+Inventory Service.

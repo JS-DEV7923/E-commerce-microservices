@@ -2,10 +2,13 @@
 package com.ecommerce.order.config;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
+
+import com.ecommerce.order.security.InternalBearerTokenInterceptor;
 
 import java.time.Duration;
 
@@ -33,12 +36,18 @@ public class RestClientConfig {
 
     @Bean
     public RestClient inventoryRestClient(
-            @Value("${services.inventory.base-url}") String baseUrl) {
+            @Value("${services.inventory.base-url}") String baseUrl,
+            ObjectProvider<InternalBearerTokenInterceptor> tokenInterceptor) {
 
-        return RestClient.builder()
+        RestClient.Builder builder = RestClient.builder()
                 .baseUrl(baseUrl)
-                .requestFactory(createRequestFactory())
-                .build();
+                .requestFactory(createRequestFactory());
+
+        // When internal auth is disabled, no interceptor bean exists and the
+        // current unauthenticated Saga behavior is preserved.
+        tokenInterceptor.ifAvailable(builder::requestInterceptor);
+
+        return builder.build();
     }
 
     @Bean
