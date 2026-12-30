@@ -23,7 +23,7 @@ This directory documents the system that currently exists. It is intentionally s
 | [Current Demonstration Runbook](demo-runbook.md) | Hands-on demonstration of the functionality currently available |
 | [Payment Service](payment-service.md) | Local payment lifecycle, idempotency rules and `curl` examples |
 | [Application Security](security.md) | First JWT resource-server slice, Keycloak/Cognito issuer configuration and manual verification |
-| [Interview Learning — Security](interview-learning-security.md) | STAR-format explanation of JWT API security and service-to-service OAuth2 |
+| [Interview Learning — Security](Exp/interview-learning-security.md) | STAR-format debugging explanation of the Order `302`, downstream `403` and final service-auth resolution |
 | [Architecture Decision Records](adr/README.md) | Decisions and the reasoning behind the current architecture |
 
 ## Current scope

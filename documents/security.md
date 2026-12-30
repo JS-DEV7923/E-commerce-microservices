@@ -151,6 +151,15 @@ place an allowed scope in the token when the client is permitted to use it.
 After changing the client scope, restart Order or wait for the cached token to
 expire, then repeat the Saga with a new idempotency key.
 
+This was verified locally by restarting Order and inspecting a newly issued
+machine token. Its claims included:
+
+```json
+{"scope":"inventory.write email profile","azp":"order-service"}
+```
+
+The subsequent Saga returned `201 Created` with `status: CONFIRMED`.
+
 For a hands-on check, inspect only the token claims locally and never paste the
 token or client secret into chat:
 

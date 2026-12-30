@@ -181,9 +181,18 @@ therefore became:
 403 Forbidden -> Inventory authenticated the request but rejected its scope
 ```
 
-The next configuration step is to assign `inventory.write` as a Default client
-scope for the `order-service` client in Keycloak, then retry the Saga with a new
-idempotency key.
+I resolved the `403` by assigning `inventory.write` as a Default client scope
+for the `order-service` client in Keycloak. I restarted Order to discard its
+cached token and verified that the new token contained:
+
+```json
+{"scope":"inventory.write email profile","azp":"order-service"}
+```
+
+I then retried with a new idempotency key. The Saga returned `201 Created` and
+`status: CONFIRMED`. Database verification showed the idempotency record was
+`COMPLETED`, the payment was `AUTHORIZED`, and the Inventory reservation was
+`RESERVED`.
 
 ## Short interview answer
 
@@ -197,7 +206,8 @@ idempotency key.
 > `SecurityFilterChain` that permits the current Order API while preserving the
 > outbound bearer-token interceptor. After rebuilding the container, the `302`
 > disappeared and the request reached Inventory, where a separate `403` exposed
-> a missing Keycloak scope assignment.
+> a missing Keycloak scope assignment. I corrected that client scope and
+> verified the final Saga state in all three service-owned databases.
 
 ## Lessons learned
 
