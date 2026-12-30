@@ -22,6 +22,7 @@ When enabled:
 ```dotenv
 APP_SECURITY_ENABLED=true
 APP_SECURITY_JWT_ISSUER_URI=<issuer-uri>
+APP_SECURITY_JWT_AUDIENCE=payment-service
 ```
 
 For a local Keycloak realm named `ecommerce`, the issuer is normally:
@@ -124,7 +125,8 @@ In the Keycloak Admin Console, assign `inventory.write`, `payment.read` and
 Optional assignment lets Order explicitly request the relevant scopes for each
 registration. Default client scopes are still included automatically. These
 registrations share one credential, so they separate normal token requests and
-caching without creating separate service identities or enforcing token audience.
+caching without creating separate service identities. Payment separately
+enforces its configured audience on inbound tokens.
 
 Inventory requires the `inventory.write` scope for reservation and release.
 The application security flag and issuer URI must also be enabled for
@@ -254,8 +256,10 @@ Both Compose configurations now pass the shared security flag and issuer to
 Payment; rebuilding/recreating Payment activates those environment settings.
 
 Scope authorization is not ownership authorization: `payment.read` permits
-reading any payment ID. This slice does not validate token audience. Cognito
-scope naming and provider configuration must be aligned before AWS enablement.
+reading any payment ID. Payment also requires the configured audience value in
+the token's `aud` claim; it defaults to `payment-service` and is configurable
+through `APP_SECURITY_JWT_AUDIENCE`. Cognito scope naming, audience claims and
+provider configuration must be aligned before AWS enablement.
 
 ### Hands-on verification
 
@@ -287,7 +291,7 @@ After enabling Payment security, the user reported a new Saga returning
 |---|---|
 | Management health | 200 |
 | Payment lookup without a token | 401 |
-| Existing payment lookup with `payment.read` | 200 |
+| Existing payment lookup with `payment.read` and `aud=payment-service` | 200 |
 | Capture without `payment.capture` | 403 |
 | Refund without `payment.refund` | 403 |
 
@@ -303,6 +307,13 @@ That JSON is a claims preview, not the encoded signed access token required by
 the API. Obtain the actual `access_token` through an OAuth flow; do not manually
 encode the preview. Authentication must succeed before a 403 scope check is
 meaningful.
+
+The audience mapper was then configured on the four Payment client scopes in
+Keycloak. Each mapper adds the custom audience `payment-service` to the access
+token and is enabled for access tokens only. Payment's decoder now combines the
+standard issuer, signature and lifetime validators with an audience validator.
+If the token is valid but lacks `aud=payment-service`, Payment returns 401 before
+scope authorization.
 
 The Mac diagnostic also could not resolve `host.docker.internal`, which Order
 uses from inside Docker. Curl's per-request `--resolve` option mapped that host

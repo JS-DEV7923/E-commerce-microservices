@@ -123,10 +123,14 @@ Already present in the current deployment:
 - Nginx TLS, rate limiting and security headers;
 - SSH on port 2222 using the supplied key-based access path.
 
+Implemented locally and verified for the current slice:
+
+- JWT authentication and scope authorization for Inventory and Payment;
+- Payment audience validation for the `payment-service` audience;
+
 Not implemented or not verified as complete:
 
-- Spring Security and JWT authentication;
-- role-based authorization;
+- complete user-facing authentication and role-based authorization across all APIs;
 - secrets manager integration;
 - dependency and image vulnerability scanning;
 - a reviewed least-privilege IAM policy set.

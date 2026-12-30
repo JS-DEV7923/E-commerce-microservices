@@ -1,5 +1,7 @@
 package com.ecommerce.payment.security;
 
+import java.util.List;
+
 import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -8,8 +10,13 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.jwt.JwtDecoders;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
@@ -63,10 +70,20 @@ public class SecurityConfig {
 
     @Bean
     @ConditionalOnProperty(name = "app.security.enabled", havingValue = "true")
-    JwtDecoder jwtDecoder(@Value("${app.security.jwt.issuer-uri}") String issuerUri) {
+    JwtDecoder jwtDecoder(
+            @Value("${app.security.jwt.issuer-uri}") String issuerUri,
+            @Value("${app.security.jwt.audience:payment-service}") String expectedAudience) {
+
         // Discover the provider's public keys and validate signature, issuer and
-        // token lifetime. Scope checks above grant access; audience validation
-        // is a separate concern and is not configured in this slice.
-        return JwtDecoders.fromIssuerLocation(issuerUri);
+        // token lifetime. The audience check ensures this token was intended for
+        // Payment Service, not merely issued by the same identity provider.
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withIssuerLocation(issuerUri).build();
+        OAuth2TokenValidator<Jwt> audienceValidator = new JwtClaimValidator<List<String>>(
+                "aud",
+                audiences -> audiences != null && audiences.contains(expectedAudience));
+
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+                JwtValidators.createDefaultWithIssuer(issuerUri), audienceValidator));
+        return decoder;
     }
 }
