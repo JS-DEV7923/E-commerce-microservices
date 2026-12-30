@@ -83,7 +83,6 @@ services:
       DB_PASSWORD: ${POSTGRES_PASSWORD}
       APP_SECURITY_ENABLED: ${APP_SECURITY_ENABLED:-false}
       APP_SECURITY_JWT_ISSUER_URI: ${APP_SECURITY_JWT_ISSUER_URI:-}
-      APP_SECURITY_JWT_AUDIENCE: ${APP_SECURITY_JWT_AUDIENCE:-payment-service}
     depends_on:
       product-db:
         condition: service_healthy
@@ -101,6 +100,7 @@ services:
       DB_PASSWORD: ${POSTGRES_PASSWORD}
       APP_SECURITY_ENABLED: ${APP_SECURITY_ENABLED:-false}
       APP_SECURITY_JWT_ISSUER_URI: ${APP_SECURITY_JWT_ISSUER_URI:-}
+      INVENTORY_SECURITY_JWT_AUDIENCE: ${INVENTORY_SECURITY_JWT_AUDIENCE:-inventory-service}
     depends_on:
       inventory-db:
         condition: service_healthy
@@ -153,6 +153,7 @@ services:
       PAYMENT_PROVIDER_SIMULATION_OUTCOME: ${PAYMENT_PROVIDER_SIMULATION_OUTCOME:-SUCCESS}
       APP_SECURITY_ENABLED: ${APP_SECURITY_ENABLED:-false}
       APP_SECURITY_JWT_ISSUER_URI: ${APP_SECURITY_JWT_ISSUER_URI:-}
+      PAYMENT_SECURITY_JWT_AUDIENCE: ${PAYMENT_SECURITY_JWT_AUDIENCE:-payment-service}
     depends_on:
       payment-db:
         condition: service_healthy

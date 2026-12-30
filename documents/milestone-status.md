@@ -23,7 +23,7 @@
 | AWS deployment | Complete | GitHub OIDC, SSM and deployment script |
 | Database migrations | Complete for current scope | Order Service Flyway baseline and `V1` migration verified locally and on EC2 |
 | Observability | Complete for current local scope | All four local targets are healthy; two alert rules are loaded; the eight-panel Grafana dashboard is provisioned and verified locally; AWS monitoring-host configuration is prepared but not deployed |
-| Security hardening | Complete for current scope | Container hardening plus locally verified JWT issuer, audience and scope checks for Inventory and Payment; AWS identity-provider rollout remains pending |
+| Security hardening | Complete for current scope | Container hardening plus locally verified JWT issuer, audience and scope checks for Payment; Inventory audience validation is implemented and awaiting runtime verification; AWS identity-provider rollout remains pending |
 | Centralized logging/alerting | Planned | No structured logging, correlation IDs, centralized log collector or Alertmanager notification path are present in the repository |
 | HTTPS gateway | Complete | Nginx, Let's Encrypt, rate limiting and security headers |
 

@@ -22,7 +22,6 @@ When enabled:
 ```dotenv
 APP_SECURITY_ENABLED=true
 APP_SECURITY_JWT_ISSUER_URI=<issuer-uri>
-APP_SECURITY_JWT_AUDIENCE=payment-service
 ```
 
 For a local Keycloak realm named `ecommerce`, the issuer is normally:
@@ -135,11 +134,19 @@ Inventory:
 ```dotenv
 APP_SECURITY_ENABLED=true
 APP_SECURITY_JWT_ISSUER_URI=<issuer-uri>
+INVENTORY_SECURITY_JWT_AUDIENCE=inventory-service
 ```
 
 Keep both flags disabled until the identity-provider client is configured.
 Otherwise the Order Saga would send unauthenticated calls to a protected
 Inventory Service.
+
+Inventory also validates that the token's `aud` claim contains
+`inventory-service`. Its audience setting is service-specific so one Compose
+environment cannot accidentally configure Payment and Inventory with the same
+audience. Configure an Audience mapper on the `inventory.write` client scope in
+Keycloak with **Included Custom Audience** set to `inventory-service` and
+**Add to access token** enabled.
 
 ## Hands-on verification
 
@@ -252,13 +259,14 @@ The API uses stateless authentication, disables form login and HTTP Basic, and
 disables CSRF because credentials are supplied explicitly through bearer headers
 rather than browser cookies. It does not create a login session. The existing
 rollout flag defaults to false, which permits requests without JWT validation.
-Both Compose configurations now pass the shared security flag and issuer to
-Payment; rebuilding/recreating Payment activates those environment settings.
+Both Compose configurations pass the shared security flag and issuer to
+Payment and Inventory. Each service receives its own audience setting;
+rebuilding/recreating that service activates the environment settings.
 
 Scope authorization is not ownership authorization: `payment.read` permits
 reading any payment ID. Payment also requires the configured audience value in
 the token's `aud` claim; it defaults to `payment-service` and is configurable
-through `APP_SECURITY_JWT_AUDIENCE`. Cognito scope naming, audience claims and
+through `PAYMENT_SECURITY_JWT_AUDIENCE`. Cognito scope naming, audience claims and
 provider configuration must be aligned before AWS enablement.
 
 ### Hands-on verification

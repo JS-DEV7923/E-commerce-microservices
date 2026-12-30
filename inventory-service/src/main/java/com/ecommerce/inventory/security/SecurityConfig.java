@@ -16,9 +16,13 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.jwt.JwtDecoders;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
@@ -78,11 +82,20 @@ public class SecurityConfig {
     @Bean
     @ConditionalOnProperty(name = "app.security.enabled", havingValue = "true")
     JwtDecoder jwtDecoder(
-            @Value("${app.security.jwt.issuer-uri}") String issuerUri) {
+            @Value("${app.security.jwt.issuer-uri}") String issuerUri,
+            @Value("${app.security.jwt.audience:inventory-service}") String expectedAudience) {
 
-        // The issuer metadata supplies the provider's signing-key location and
-        // lets Spring validate issuer, signature and token lifetime.
-        return JwtDecoders.fromIssuerLocation(issuerUri);
+        // Discover the provider's public keys and validate signature, issuer and
+        // token lifetime. The audience check ensures this token was intended for
+        // Inventory Service, not merely issued by the same identity provider.
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withIssuerLocation(issuerUri).build();
+        OAuth2TokenValidator<Jwt> audienceValidator = new JwtClaimValidator<java.util.List<String>>(
+                "aud",
+                audiences -> audiences != null && audiences.contains(expectedAudience));
+
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+                JwtValidators.createDefaultWithIssuer(issuerUri), audienceValidator));
+        return decoder;
     }
 
     @Bean
