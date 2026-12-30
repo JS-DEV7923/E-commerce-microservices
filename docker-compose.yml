@@ -125,6 +125,8 @@ services:
       INTERNAL_AUTH_CLIENT_SECRET: ${INTERNAL_AUTH_CLIENT_SECRET:-}
       INTERNAL_AUTH_TOKEN_URI: ${INTERNAL_AUTH_TOKEN_URI:-}
       INTERNAL_AUTH_SCOPE: ${INTERNAL_AUTH_SCOPE:-inventory.write}
+      INTERNAL_AUTH_PAYMENT_REGISTRATION_ID: ${INTERNAL_AUTH_PAYMENT_REGISTRATION_ID:-payment-client}
+      INTERNAL_AUTH_PAYMENT_SCOPE: "${INTERNAL_AUTH_PAYMENT_SCOPE:-payment.read payment.write}"
     depends_on:
       order-db:
         condition: service_healthy

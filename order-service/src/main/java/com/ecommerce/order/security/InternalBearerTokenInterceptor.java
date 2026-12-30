@@ -13,9 +13,10 @@ import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
 /**
  * Adds a cached client-credentials token to internal service calls.
  *
- * The interceptor is attached only to the Inventory RestClient. User-facing
- * Order API requests are not forwarded as service credentials, and Product and
- * Payment calls remain unchanged in this slice.
+ * Inventory and Payment each receive an instance bound to their own registration.
+ * The manager caches tokens by registration ID and principal, allowing each
+ * downstream client to reuse a token with its configured scopes. Tokens represent
+ * Order's machine identity. The public Product REST client has no interceptor.
  */
 public class InternalBearerTokenInterceptor implements ClientHttpRequestInterceptor {
 
@@ -46,7 +47,8 @@ public class InternalBearerTokenInterceptor implements ClientHttpRequestIntercep
 
         if (authorizedClient == null || authorizedClient.getAccessToken() == null) {
             throw new IllegalStateException(
-                    "Unable to obtain an internal service token for Inventory Service.");
+                    "Unable to obtain an internal service token for registration "
+                            + registrationId + ".");
         }
 
         request.getHeaders().setBearerAuth(
