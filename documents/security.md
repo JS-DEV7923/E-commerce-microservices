@@ -88,9 +88,8 @@ Separate registration IDs keep the cached tokens distinct for the same
 `order-service` principal. Each named interceptor is wired using `@Qualifier`.
 Duplicate registration IDs and blank scope settings fail during startup.
 
-Payment endpoint authorization is a subsequent implementation step. Sending a
-token to Payment alone does not enforce permissions on its endpoints. Order's
-inbound API also remains open under its existing policy.
+Payment now enforces endpoint scopes when `APP_SECURITY_ENABLED=true`, as
+described below. Order's inbound API remains open under its existing policy.
 
 Order has an explicit inbound security policy even though its own API is still
 open in this slice. This is intentional: the OAuth2 client dependency is needed
@@ -206,8 +205,11 @@ what Inventory checks on its reserve and release endpoints.
 
 ## Verifying the separate Payment token registration
 
-The new outbound wiring requires a rebuild of Order. Runtime verification of
-this change is pending. For the local hands-on exercise, rebuild only Order
+The outbound wiring requires a rebuild of Order. The user verified the local
+Saga with key `payment-client-auth-saga-001`: order 59 was CONFIRMED with payment
+`bfdc2bda-609a-4ed0-a574-2d91f3a1073f`. Repeating the request returned the same
+order and payment IDs. This verified the replay response before enabling
+Payment's inbound security. For the local hands-on exercise, rebuild only Order
 and leave its running dependencies in place.
 
 ```bash
@@ -220,7 +222,90 @@ idempotency key and an in-stock product. This creates a test order, reserves
 stock and authorizes a simulated payment. A successful response should be
 `201` with `CONFIRMED`. Repeat that request with the same key to check replay.
 
-This is a regression check of the Saga and token acquisition. Payment's rejection
-of missing or insufficient scopes must be tested after its resource-server
-security is implemented. Use curl for the API checks and the Keycloak Admin
-Console for provider changes. Keep credentials and access tokens out of output.
+This is a regression check of the Saga and token acquisition. Use curl for API
+checks and the Keycloak Admin Console for provider changes. Keep credentials
+and access tokens out of output.
+
+## Payment resource-server security
+
+Payment validates bearer JWT signatures, issuer and lifetime using the provider's
+discovered public keys. Spring maps token scope values to `SCOPE_` authorities.
+The following rules apply when `APP_SECURITY_ENABLED=true`:
+
+| Method and path | Required scope |
+|---|---|
+| `GET /api/payments/{id}` | `payment.read` |
+| `POST /api/payments` | `payment.write` |
+| `POST /api/payments/{id}/authorize` | `payment.write` |
+| `POST /api/payments/{id}/capture` | `payment.capture` |
+| `POST /api/payments/{id}/refund` | `payment.refund` |
+
+Missing or invalid tokens receive 401; valid tokens without the required scope
+receive 403. Other routes are denied. Health (including readiness/liveness) and
+Prometheus GET endpoints remain readable, with network access controlled by the
+deployment. Internal error dispatches are permitted so application errors retain
+their original response.
+
+The API uses stateless authentication, disables form login and HTTP Basic, and
+disables CSRF because credentials are supplied explicitly through bearer headers
+rather than browser cookies. It does not create a login session. The existing
+rollout flag defaults to false, which permits requests without JWT validation.
+Both Compose configurations now pass the shared security flag and issuer to
+Payment; rebuilding/recreating Payment activates those environment settings.
+
+Scope authorization is not ownership authorization: `payment.read` permits
+reading any payment ID. This slice does not validate token audience. Cognito
+scope naming and provider configuration must be aligned before AWS enablement.
+
+### Hands-on verification
+
+With the local provider configured and the shared flag enabled, rebuild Payment:
+
+```bash
+docker compose --env-file .env up -d --build --no-deps payment-service
+curl -i --connect-timeout 3 --max-time 5 http://127.0.0.1:18084/actuator/health
+curl -i --connect-timeout 3 --max-time 5 \
+  http://127.0.0.1:8084/api/payments/bfdc2bda-609a-4ed0-a574-2d91f3a1073f
+```
+
+Expect health 200/UP and the unauthenticated payment lookup 401. Confirm
+Prometheus still scrapes Payment successfully. Then submit a new local test
+order through Order and expect 201/CONFIRMED; repeat its key to verify replay.
+
+For permission checks, use a valid token with `payment.read payment.write`:
+lookup should return 200, while capture and refund should return 403. These
+checks exercise JWT handling beyond compilation. Obtain
+or configure tokens through the agreed hands-on flow, using the Keycloak Admin
+Console for administration, and never paste token values into documentation.
+
+### Verified local results — 2026-12-30
+
+After enabling Payment security, the user reported a new Saga returning
+201/CONFIRMED with a payment ID. Direct curl checks then verified:
+
+| Check | Actual HTTP status |
+|---|---|
+| Management health | 200 |
+| Payment lookup without a token | 401 |
+| Existing payment lookup with `payment.read` | 200 |
+| Capture without `payment.capture` | 403 |
+| Refund without `payment.refund` | 403 |
+
+The test used Order's existing client credentials to obtain a real access token
+from the configured token endpoint. Granted scopes were `email profile
+payment.read payment.write`; capture/refund were absent. The denied POSTs used
+an all-zero dummy payment UUID, so no real payment was captured or refunded.
+Credentials and tokens were kept in memory and excluded from diagnostic output.
+
+The initial manual request returned `invalid_token` / `Bearer token is malformed`
+because the Admin Console's evaluation JSON was used as the bearer value.
+That JSON is a claims preview, not the encoded signed access token required by
+the API. Obtain the actual `access_token` through an OAuth flow; do not manually
+encode the preview. Authentication must succeed before a 403 scope check is
+meaningful.
+
+The Mac diagnostic also could not resolve `host.docker.internal`, which Order
+uses from inside Docker. Curl's per-request `--resolve` option mapped that host
+and token-endpoint port to `127.0.0.1`, preserving the original URL/Host header.
+No system DNS, Keycloak settings, application code or real payment data needed
+changing to complete these checks. Prometheus scraping remains a separate check.
