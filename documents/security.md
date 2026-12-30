@@ -79,6 +79,14 @@ Order Service uses the OAuth2 client-credentials grant for Inventory Service.
 When enabled, it obtains a machine token and sends it only to the Inventory
 Service `reserve` and `release` endpoints.
 
+Order has an explicit inbound security policy even though its own API is still
+open in this slice. This is intentional: the OAuth2 client dependency is needed
+for outbound tokens, but it also enables Spring Security. Without an explicit
+policy, Spring Boot applies browser defaults and redirects API callers to
+`/login`. The Order policy permits API requests and disables CSRF because this
+service is not using browser sessions; it does not disable the separate
+outbound bearer-token interceptor.
+
 ```dotenv
 INTERNAL_AUTH_ENABLED=true
 INTERNAL_AUTH_REGISTRATION_ID=inventory-client
@@ -100,3 +108,56 @@ APP_SECURITY_JWT_ISSUER_URI=<issuer-uri>
 Keep both flags disabled until the identity-provider client is configured.
 Otherwise the Order Saga would send unauthenticated calls to a protected
 Inventory Service.
+
+## Hands-on verification
+
+First prove that Inventory rejects unauthenticated writes:
+
+```bash
+curl -i -X POST http://localhost:8082/api/inventory \
+  -H 'Content-Type: application/json' \
+  -d '{"productId":999}'
+# Expected: 401 Unauthorized
+```
+
+Then run the Order Saga:
+
+```bash
+curl -i -X POST http://localhost:8083/api/orders \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: service-auth-saga-001' \
+  -d '{"productId":3,"quantity":1}'
+# Expected: 201 Created and status CONFIRMED
+```
+
+The second test demonstrates the complete boundary: Order obtains a
+client-credentials token, sends it to Inventory, Inventory validates the
+`inventory.write` scope, and the Saga completes its reservation step.
+
+If the Saga returns `403 Forbidden` while direct unauthenticated Inventory
+writes return `401`, the token was probably accepted but does not contain the
+required scope. In the local Keycloak Admin Console:
+
+1. Open realm `ecommerce` and go to **Client scopes**.
+2. Create or open the `inventory.write` client scope using the OpenID Connect
+   protocol.
+3. Open **Clients → order-service → Client scopes**.
+4. Add `inventory.write` as a **Default** client scope, then save.
+5. Confirm that the `order-service` client has **Client authentication** and
+   **Service accounts roles** enabled.
+
+The request asks Keycloak for `inventory.write`, but the provider will only
+place an allowed scope in the token when the client is permitted to use it.
+After changing the client scope, restart Order or wait for the cached token to
+expire, then repeat the Saga with a new idempotency key.
+
+For a hands-on check, inspect only the token claims locally and never paste the
+token or client secret into chat:
+
+```bash
+# The decoded payload should contain inventory.write in the `scope` claim.
+printf '%s' "$TOKEN" | cut -d. -f2 | base64 -D 2>/dev/null | jq
+```
+
+Spring converts that scope into the authority `SCOPE_inventory.write`, which is
+what Inventory checks on its reserve and release endpoints.
