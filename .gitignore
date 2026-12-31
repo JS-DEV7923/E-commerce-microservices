@@ -5,3 +5,7 @@ stop-all.sh
 .env
 .env.*
 !.env.example
+
+# Private career notes: keep local, outside GitHub.
+/documents/Exp/resume-project-notes.md
+/documents/project-roadmap.md
