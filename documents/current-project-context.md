@@ -126,8 +126,10 @@ Already present in the current deployment:
 Implemented locally and verified for the current slice:
 
 - JWT authentication and scope authorization for Inventory and Payment;
-- Inventory audience validation for the `inventory-service` audience is implemented; runtime verification is pending;
+- Inventory audience validation for the `inventory-service` audience, verified through the successful Saga for order 62;
 - Payment audience validation for the `payment-service` audience;
+- Order inbound JWT role policy is implemented; runtime verification with
+  operator and viewer tokens is pending;
 
 Not implemented or not verified as complete:
 

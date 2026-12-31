@@ -89,15 +89,14 @@ Separate registration IDs keep the cached tokens distinct for the same
 Duplicate registration IDs and blank scope settings fail during startup.
 
 Payment now enforces endpoint scopes when `APP_SECURITY_ENABLED=true`, as
-described below. Order's inbound API remains open under its existing policy.
+described below. Order now has an optional inbound JWT policy with role-based
+read and create permissions, described below.
 
-Order has an explicit inbound security policy even though its own API is still
-open in this slice. This is intentional: the OAuth2 client dependency is needed
-for outbound tokens, but it also enables Spring Security. Without an explicit
-policy, Spring Boot applies browser defaults and redirects API callers to
-`/login`. The Order policy permits API requests and disables CSRF because this
-service is not using browser sessions; it does not disable the separate
-outbound bearer-token interceptor.
+Order's inbound and outbound authentication are separate. Its resource-server
+policy validates user bearer tokens for the Order API, while its OAuth2 client
+registrations continue to obtain machine tokens for Inventory and Payment.
+The API disables form login and sessions, so missing or invalid inbound tokens
+produce API responses instead of browser redirects to `/login`.
 
 ```dotenv
 INTERNAL_AUTH_ENABLED=true
@@ -108,6 +107,9 @@ INTERNAL_AUTH_TOKEN_URI=<provider-token-uri>
 INTERNAL_AUTH_SCOPE=inventory.write
 INTERNAL_AUTH_PAYMENT_REGISTRATION_ID=payment-client
 INTERNAL_AUTH_PAYMENT_SCOPE="payment.read payment.write"
+APP_SECURITY_ENABLED=true
+APP_SECURITY_JWT_ISSUER_URI=<issuer-uri>
+ORDER_SECURITY_JWT_AUDIENCE=order-service
 ```
 
 The existing registration ID and scope settings continue to configure Inventory.
@@ -139,7 +141,31 @@ INVENTORY_SECURITY_JWT_AUDIENCE=inventory-service
 
 Keep both flags disabled until the identity-provider client is configured.
 Otherwise the Order Saga would send unauthenticated calls to a protected
-Inventory Service.
+Inventory Service, or Order would accept unauthenticated inbound requests.
+
+## Order inbound API security
+
+When `APP_SECURITY_ENABLED=true`, Order validates JWT signature, issuer,
+expiration and the `order-service` audience. Its role converter accepts
+Keycloak realm roles from `realm_access.roles` and Cognito groups from
+`cognito:groups`.
+
+| Method and path | Required role |
+|---|---|
+| `GET /api/orders` | `VIEWER`, `OPERATOR` or `ADMIN` |
+| `GET /api/orders/{id}` | `VIEWER`, `OPERATOR` or `ADMIN` |
+| `POST /api/orders` | `OPERATOR` or `ADMIN` |
+
+Viewers can inspect orders but cannot start a Saga because order creation
+changes inventory and payment state. Health and Prometheus remain readable for
+monitoring. The flag defaults to false until the provider, audience mapper and
+user role claims are configured.
+
+For local Keycloak, add an Audience mapper to the client scope used by the
+operator and viewer access tokens. Set **Included Custom Audience** to
+`order-service`, enable **Add to access token**, and leave **Add to ID token**
+off. The token must also contain the appropriate `operator`, `viewer` or
+`admin` realm role. Use the Keycloak Admin Console for this configuration.
 
 Inventory also validates that the token's `aud` claim contains
 `inventory-service`. Its audience setting is service-specific so one Compose
@@ -322,6 +348,14 @@ token and is enabled for access tokens only. Payment's decoder now combines the
 standard issuer, signature and lifetime validators with an audience validator.
 If the token is valid but lacks `aud=payment-service`, Payment returns 401 before
 scope authorization.
+
+Inventory audience validation was subsequently configured with an Audience
+mapper on `inventory.write`, using custom audience `inventory-service`. The
+Inventory decoder applies the same issuer, signature, lifetime and audience
+validation pattern. A fresh Saga then returned `201 Created` with
+`status: CONFIRMED` for order `62` and payment
+`c9eeaa7c-4d08-4c3f-ba03-02c3a40c6034`, confirming that Order's token was
+accepted by both protected services.
 
 The Mac diagnostic also could not resolve `host.docker.internal`, which Order
 uses from inside Docker. Curl's per-request `--resolve` option mapped that host

@@ -117,6 +117,9 @@ services:
       DB_URL: jdbc:postgresql://order-db:5432/order_db
       DB_USERNAME: ${POSTGRES_USER}
       DB_PASSWORD: ${POSTGRES_PASSWORD}
+      APP_SECURITY_ENABLED: ${APP_SECURITY_ENABLED:-false}
+      APP_SECURITY_JWT_ISSUER_URI: ${APP_SECURITY_JWT_ISSUER_URI:-}
+      ORDER_SECURITY_JWT_AUDIENCE: ${ORDER_SECURITY_JWT_AUDIENCE:-order-service}
       PRODUCT_SERVICE_URL: http://product-service:8081
       INVENTORY_SERVICE_URL: http://inventory-service:8082
       PAYMENT_SERVICE_URL: http://payment-service:8084
