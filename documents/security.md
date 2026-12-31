@@ -167,6 +167,37 @@ operator and viewer access tokens. Set **Included Custom Audience** to
 off. The token must also contain the appropriate `operator`, `viewer` or
 `admin` realm role. Use the Keycloak Admin Console for this configuration.
 
+### Order runtime verification — 2026-12-31
+
+Local curl checks produced the following results. Viewer/operator results and
+the replay comparison were reported by the user during the hands-on exercise.
+
+| Check | Observed result |
+|---|---|
+| Order health, readiness and Prometheus endpoint | 200 |
+| Order list/detail without a token | 401 |
+| Create without a token | 401; database check found zero orders for the test key |
+| Malformed bearer token | 401 |
+| Inventory or Payment machine token sent to Order | 401 |
+| Viewer lists orders | 200 |
+| Viewer creates an order | 403 |
+| Operator creates an order | 201 |
+| Operator repeats the same key and body | Same order and payment IDs |
+
+Prometheus reported all four service targets up during the autonomous checks.
+The role checks cover the current shared order-list policy, not per-customer
+ownership isolation. They do not verify the AWS Cognito deployment or every
+possible token-validation failure.
+
+The first attempted operator POST returned 403 because the viewer token had
+accidentally been copied into `OPERATOR_TOKEN`. The user corrected the copied
+token and the POST returned 201 without any application or role-policy change.
+Shell variable names do not confer permissions: Order evaluates claims in the
+signed token. Suggested diagnosis is to inspect only selected claims locally
+(`preferred_username`, `aud`, `realm_access.roles`), never publish the token,
+and distinguish authentication failure (401) from insufficient permissions
+(403). A legitimate 403 does not by itself establish a defect in the policy.
+
 Inventory also validates that the token's `aud` claim contains
 `inventory-service`. Its audience setting is service-specific so one Compose
 environment cannot accidentally configure Payment and Inventory with the same
@@ -362,3 +393,54 @@ uses from inside Docker. Curl's per-request `--resolve` option mapped that host
 and token-endpoint port to `127.0.0.1`, preserving the original URL/Host header.
 No system DNS, Keycloak settings, application code or real payment data needed
 changing to complete these checks. Prometheus scraping remains a separate check.
+
+## Local Keycloak with Docker Compose
+
+The local `identity` profile runs Keycloak `26.8.4` in development mode on
+`127.0.0.1:8180`. The external volume `ecommerce-keycloak-data` is mounted at
+`/opt/keycloak/data` to retain the existing embedded database. AWS uses Cognito
+and does not start this container. Development mode and the embedded database
+are intended for local use only.
+
+### Start and inspect
+
+For the first migration from the standalone container, stop it before starting
+Compose. Both containers must never write to the same embedded database at once.
+Back up the volume before migration if it contains data you need to retain.
+
+```bash
+docker stop ecommerce-keycloak
+docker compose --profile identity up -d keycloak
+docker compose --profile identity ps keycloak
+```
+
+Open http://localhost:8180/admin/ and verify the `ecommerce` realm, users,
+roles and clients. For subsequent starts, use the Compose `up` command above.
+The existing volume must be present because it is declared external. A fresh
+machine needs a separately provisioned volume and realm configuration.
+
+### Verify and troubleshoot
+
+Check the four service management endpoints using ports 18081 through 18084.
+In Postman obtain an operator access token and submit `POST /api/orders` on
+port 8083 with a fresh `Idempotency-Key` and a valid product. Expect 201 and
+`CONFIRMED`. Repeat the same body and key and check that the order and payment
+IDs match. Keep tokens out of logs and documentation.
+
+If port 8180 is occupied, check whether the standalone container is still
+running. If login works but APIs return 401, check the token issuer, audience
+and expiry against the service configuration. A 403 indicates the authenticated
+caller lacks the required permission. Service-to-service calls also require
+the configured client scopes.
+
+### Roll back to the standalone container
+
+Stop the Compose container first, then start the retained standalone container.
+The volume remains in place.
+
+```bash
+docker compose --profile identity stop keycloak
+docker start ecommerce-keycloak
+```
+
+Avoid removing the volume while either setup relies on its data.

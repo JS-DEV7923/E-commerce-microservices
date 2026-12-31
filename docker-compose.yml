@@ -1,4 +1,16 @@
 services:
+  # Local identity provider. Reuse the existing development database volume.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: start-dev
+    ports:
+      - "127.0.0.1:8180:8080"
+    volumes:
+      - keycloak-data:/opt/keycloak/data
+    restart: unless-stopped
+    profiles:
+      - identity
+
   product-db:
     image: postgres:16.16
     container_name: ecommerce-product-db
@@ -204,6 +216,10 @@ services:
     restart: unless-stopped
 
 volumes:
+  keycloak-data:
+    external: true
+    name: ecommerce-keycloak-data
+
   product-db-data:
   inventory-db-data:
   order-db-data:
