@@ -1,10 +1,12 @@
 package com.ecommerce.product.security;
 
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -16,9 +18,14 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtDecoders;
+import org.springframework.security.oauth2.jwt.JwtValidators;
+import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
@@ -81,11 +88,40 @@ public class SecurityConfig {
     @Bean
     @ConditionalOnProperty(name = "app.security.enabled", havingValue = "true")
     JwtDecoder jwtDecoder(
-            @Value("${app.security.jwt.issuer-uri}") String issuerUri) {
+            @Value("${app.security.jwt.issuer-uri}") String issuerUri,
+            @Value("${app.security.jwt.provider:keycloak}") String provider,
+            @Value("${app.security.jwt.cognito-client-ids:}") String cognitoClientIds) {
 
-        // Spring discovers the provider's signing keys and validates issuer,
-        // signature, expiry and standard JWT claims from the OIDC metadata.
-        return JwtDecoders.fromIssuerLocation(issuerUri);
+        if ("keycloak".equalsIgnoreCase(provider)) {
+            // Preserve the existing local OIDC validation behavior.
+            return JwtDecoders.fromIssuerLocation(issuerUri);
+        }
+        if (!"cognito".equalsIgnoreCase(provider)) {
+            throw new IllegalStateException("Unsupported JWT provider: " + provider);
+        }
+
+        Set<String> allowedClients = Arrays.stream(cognitoClientIds.split(","))
+                .map(String::trim)
+                .filter(id -> !id.isEmpty())
+                .collect(Collectors.toSet());
+        if (allowedClients.isEmpty()) {
+            throw new IllegalStateException("Cognito client IDs must be configured");
+        }
+
+        // Cognito access tokens identify the app with client_id and can omit aud.
+        // Reject ID tokens before mapping groups to application roles.
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withIssuerLocation(issuerUri).build();
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+                JwtValidators.createDefaultWithIssuer(issuerUri), jwt -> {
+                    String clientId = jwt.getClaimAsString("client_id");
+                    if ("access".equals(jwt.getClaimAsString("token_use"))
+                            && clientId != null && allowedClients.contains(clientId)) {
+                        return OAuth2TokenValidatorResult.success();
+                    }
+                    return OAuth2TokenValidatorResult.failure(new OAuth2Error(
+                            "invalid_token", "Expected an access token from an approved Cognito client", null));
+                }));
+        return decoder;
     }
 
     @Bean
