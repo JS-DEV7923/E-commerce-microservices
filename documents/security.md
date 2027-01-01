@@ -444,3 +444,77 @@ docker start ecommerce-keycloak
 ```
 
 Avoid removing the volume while either setup relies on its data.
+
+## AWS Cognito deployment
+
+AWS uses a Cognito user pool for authentication. Local development continues
+to use Keycloak. The services validate signed access tokens against the
+configured issuer's public keys. Cognito validation also checks `token_use`
+and the configured app client IDs. User groups provide application roles,
+while OAuth scopes authorize service-to-service calls.
+
+### Configure in the AWS Management Console
+
+1. Open **Amazon Cognito → User pools** in the deployment region. Create or
+   select the application pool and record its pool ID and issuer URL.
+2. Under **App clients**, configure a public user client for interactive login.
+   Enable the intended OAuth flow and register the exact callback URL used by
+   the client. Authorization code with PKCE is appropriate for public clients.
+3. Under **Groups**, create `operator` and `viewer` and assign test users to
+   the appropriate group. Order maps these claims to application roles.
+4. Under **Resource servers**, configure the custom scopes
+   `inventory-service/write`, `payment-service/read` and
+   `payment-service/write` using their respective resource server identifiers
+   and scope names.
+5. Configure a separate confidential app client for Order's machine identity.
+   Enable client credentials and allow only the scopes needed for the Saga.
+   The machine client obtains access tokens from the pool domain's
+   `/oauth2/token` endpoint.
+
+The user client identifies interactive callers. The machine client lets Order
+reserve inventory and authorize payments on behalf of the workflow. Its
+credentials must remain private.
+
+### Configure deployment
+
+Use `documents/examples/cognito-aws.env.example` as the reference for the
+application EC2 `.env`. Fill in the pool issuer, allowed client IDs, provider
+settings, token endpoint and scopes. Never commit `.env` or client secrets.
+
+Store the machine client ID and secret in AWS Secrets Manager using the
+expected deployment secret format. Grant the application EC2 instance role
+read access to that specific secret. Set the GitHub Actions repository variable
+`ORDER_COGNITO_SECRET_ID` to the secret identifier for the deployment. The
+deployment retrieves the credentials using the instance role. Restrict
+secret access and avoid printing the resolved environment in logs.
+
+### Verify the deployment
+
+After deployment, check service health and use a fresh user access token in
+Postman. Keep token values out of logs and documentation.
+
+| Request | Expected result |
+|---|---|
+| Order API without a token | 401 |
+| Viewer lists orders | 200 |
+| Viewer creates an order | 403 |
+| Operator creates an order with an in-stock product | 201 and CONFIRMED |
+| Operator repeats the same body and idempotency key | Same order and payment IDs |
+
+Verify the order and payment rows in their respective databases. A confirmed
+order should reference the authorized payment. Inspect the inventory reservation
+as well. Use a fresh idempotency key for a new test order because it reserves
+stock and authorizes a simulated payment.
+
+### Troubleshooting
+
+- For 401, check issuer, expiry, token type and allowed app client ID. Send the
+  encoded access token in the bearer header. Never share the token itself.
+- For 403, check the user's group or the machine token's granted scopes.
+  Confirm the correct token was copied and obtain a fresh one after changes.
+- For a failed Saga, check Order and dependent service logs for token endpoint
+  errors. Verify the machine client has the required scopes and the EC2 role
+  can read the configured secret. Inspect logs without exposing credentials.
+- If services fail during startup, check EC2 memory and kernel OOM logs. A
+  previous deployment on `t4g.small` experienced a global out-of-memory kill.
+  After resizing to `t4g.medium`, all four health endpoints reported UP.
