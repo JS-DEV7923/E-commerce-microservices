@@ -14,6 +14,7 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
+import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.util.Assert;
 import org.springframework.util.StringUtils;
 
@@ -41,6 +42,11 @@ public class InternalAuthConfig {
         Assert.hasText(paymentRegistrationId, "Payment registration ID must not be blank.");
         Assert.isTrue(!registrationId.equals(paymentRegistrationId),
                 "Inventory and Payment registration IDs must be different.");
+        // Both providers use Order's confidential client. Fail at startup if
+        // credentials or the token endpoint were omitted, without logging them.
+        Assert.hasText(clientId, "Internal OAuth client ID must not be blank.");
+        Assert.hasText(clientSecret, "Internal OAuth client secret must not be blank.");
+        Assert.hasText(tokenUri, "Internal OAuth token URI must not be blank.");
 
         // Both registrations represent Order's machine identity. Different IDs
         // give the authorized-client service separate cache entries for its tokens.
@@ -64,6 +70,9 @@ public class InternalAuthConfig {
                 .tokenUri(tokenUri)
                 .clientId(clientId)
                 .clientSecret(clientSecret)
+                // Keycloak and Cognito support client_secret_basic at the token
+                // endpoint. Spring sends these credentials over the back channel.
+                .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
                 .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
                 // OAuth2 represents multiple requested scopes as space-separated
                 // values. Pass each value separately to Spring's registration builder.
