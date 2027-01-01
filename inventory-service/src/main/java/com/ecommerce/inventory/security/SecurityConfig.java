@@ -1,10 +1,12 @@
 package com.ecommerce.inventory.security;
 
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -17,7 +19,9 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -83,28 +87,59 @@ public class SecurityConfig {
     @ConditionalOnProperty(name = "app.security.enabled", havingValue = "true")
     JwtDecoder jwtDecoder(
             @Value("${app.security.jwt.issuer-uri}") String issuerUri,
-            @Value("${app.security.jwt.audience:inventory-service}") String expectedAudience) {
+            @Value("${app.security.jwt.audience:inventory-service}") String expectedAudience,
+            @Value("${app.security.jwt.provider:keycloak}") String provider,
+            @Value("${app.security.jwt.cognito-client-ids:}") String cognitoClientIds) {
 
-        // Discover the provider's public keys and validate signature, issuer and
-        // token lifetime. The audience check ensures this token was intended for
-        // Inventory Service, not merely issued by the same identity provider.
+        // Discovery supplies signing keys. The default validator checks issuer
+        // and token lifetime for both providers.
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withIssuerLocation(issuerUri).build();
-        OAuth2TokenValidator<Jwt> audienceValidator = new JwtClaimValidator<java.util.List<String>>(
-                "aud",
-                audiences -> audiences != null && audiences.contains(expectedAudience));
+        OAuth2TokenValidator<Jwt> providerValidator;
+        if ("cognito".equalsIgnoreCase(provider)) {
+            // Cognito access tokens can omit aud. Require an approved app client
+            // and reject ID tokens before evaluating API permissions.
+            Set<String> allowedClients = Arrays.stream(cognitoClientIds.split(","))
+                    .map(String::trim)
+                    .filter(id -> !id.isEmpty())
+                    .collect(Collectors.toSet());
+            if (allowedClients.isEmpty()) {
+                throw new IllegalStateException("Cognito client IDs must be configured");
+            }
+            providerValidator = jwt -> {
+                String clientId = jwt.getClaimAsString("client_id");
+                if ("access".equals(jwt.getClaimAsString("token_use"))
+                        && clientId != null && allowedClients.contains(clientId)) {
+                    return OAuth2TokenValidatorResult.success();
+                }
+                return OAuth2TokenValidatorResult.failure(new OAuth2Error(
+                        "invalid_token", "Expected an access token from an approved Cognito client", null));
+            };
+        } else if ("keycloak".equalsIgnoreCase(provider)) {
+            providerValidator = new JwtClaimValidator<java.util.List<String>>(
+                    "aud", audiences -> audiences != null && audiences.contains(expectedAudience));
+        } else {
+            throw new IllegalStateException("Unsupported JWT provider: " + provider);
+        }
 
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
-                JwtValidators.createDefaultWithIssuer(issuerUri), audienceValidator));
+                JwtValidators.createDefaultWithIssuer(issuerUri), providerValidator));
         return decoder;
     }
 
     @Bean
-    JwtAuthenticationConverter jwtAuthenticationConverter() {
+    JwtAuthenticationConverter jwtAuthenticationConverter(
+            @Value("${app.security.jwt.provider:keycloak}") String provider) {
         JwtGrantedAuthoritiesConverter scopeAuthorities = new JwtGrantedAuthoritiesConverter();
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
 
         converter.setJwtGrantedAuthoritiesConverter(jwt -> {
             Set<GrantedAuthority> authorities = new HashSet<>(scopeAuthorities.convert(jwt));
+
+            // Map only the exact Cognito API scope to the existing Saga permission.
+            if ("cognito".equalsIgnoreCase(provider)
+                    && authorities.contains(new SimpleGrantedAuthority("SCOPE_inventory-service/write"))) {
+                authorities.add(new SimpleGrantedAuthority("SCOPE_inventory.write"));
+            }
 
             addRoles(authorities, jwt.getClaim("realm_access"));
             addRoles(authorities, jwt.getClaim("cognito:groups"));

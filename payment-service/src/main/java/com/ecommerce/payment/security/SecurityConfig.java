@@ -1,6 +1,10 @@
 package com.ecommerce.payment.security;
 
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Value;
@@ -10,13 +14,19 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
@@ -25,7 +35,8 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
-            @Value("${app.security.enabled:false}") boolean securityEnabled) throws Exception {
+            @Value("${app.security.enabled:false}") boolean securityEnabled,
+            JwtAuthenticationConverter jwtAuthenticationConverter) throws Exception {
 
         // This API accepts explicit bearer headers, not browser cookie credentials.
         // Avoid login redirects and HTTP sessions; authenticate each request's token.
@@ -63,7 +74,8 @@ public class SecurityConfig {
                 .anyRequest().denyAll())
                 // Bearer authentication returns 401 for missing/invalid tokens;
                 // an authenticated caller lacking the required scope receives 403.
-                .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> {}));
+                .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt ->
+                        jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)));
 
         return http.build();
     }
@@ -72,18 +84,63 @@ public class SecurityConfig {
     @ConditionalOnProperty(name = "app.security.enabled", havingValue = "true")
     JwtDecoder jwtDecoder(
             @Value("${app.security.jwt.issuer-uri}") String issuerUri,
-            @Value("${app.security.jwt.audience:payment-service}") String expectedAudience) {
+            @Value("${app.security.jwt.audience:payment-service}") String expectedAudience,
+            @Value("${app.security.jwt.provider:keycloak}") String provider,
+            @Value("${app.security.jwt.cognito-client-ids:}") String cognitoClientIds) {
 
-        // Discover the provider's public keys and validate signature, issuer and
-        // token lifetime. The audience check ensures this token was intended for
-        // Payment Service, not merely issued by the same identity provider.
+        // Discover signing keys and validate issuer and lifetime for both providers.
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withIssuerLocation(issuerUri).build();
-        OAuth2TokenValidator<Jwt> audienceValidator = new JwtClaimValidator<List<String>>(
-                "aud",
-                audiences -> audiences != null && audiences.contains(expectedAudience));
+        OAuth2TokenValidator<Jwt> providerValidator;
+        if ("cognito".equalsIgnoreCase(provider)) {
+            // Cognito access tokens can omit aud. Require an approved client
+            // and reject ID tokens before checking payment permissions.
+            Set<String> allowedClients = Arrays.stream(cognitoClientIds.split(","))
+                    .map(String::trim)
+                    .filter(id -> !id.isEmpty())
+                    .collect(Collectors.toSet());
+            if (allowedClients.isEmpty()) {
+                throw new IllegalStateException("Cognito client IDs must be configured");
+            }
+            providerValidator = jwt -> {
+                String clientId = jwt.getClaimAsString("client_id");
+                if ("access".equals(jwt.getClaimAsString("token_use"))
+                        && clientId != null && allowedClients.contains(clientId)) {
+                    return OAuth2TokenValidatorResult.success();
+                }
+                return OAuth2TokenValidatorResult.failure(new OAuth2Error(
+                        "invalid_token", "Expected an access token from an approved Cognito client", null));
+            };
+        } else if ("keycloak".equalsIgnoreCase(provider)) {
+            providerValidator = new JwtClaimValidator<List<String>>(
+                    "aud", audiences -> audiences != null && audiences.contains(expectedAudience));
+        } else {
+            throw new IllegalStateException("Unsupported JWT provider: " + provider);
+        }
 
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
-                JwtValidators.createDefaultWithIssuer(issuerUri), audienceValidator));
+                JwtValidators.createDefaultWithIssuer(issuerUri), providerValidator));
         return decoder;
+    }
+
+    @Bean
+    JwtAuthenticationConverter jwtAuthenticationConverter(
+            @Value("${app.security.jwt.provider:keycloak}") String provider) {
+        JwtGrantedAuthoritiesConverter scopes = new JwtGrantedAuthoritiesConverter();
+        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(jwt -> {
+            Set<GrantedAuthority> authorities = new HashSet<>(scopes.convert(jwt));
+            if ("cognito".equalsIgnoreCase(provider)) {
+                // Translate only the Cognito scopes used by the order Saga.
+                // Capture and refund still require their own permissions.
+                if (authorities.contains(new SimpleGrantedAuthority("SCOPE_payment-service/read"))) {
+                    authorities.add(new SimpleGrantedAuthority("SCOPE_payment.read"));
+                }
+                if (authorities.contains(new SimpleGrantedAuthority("SCOPE_payment-service/write"))) {
+                    authorities.add(new SimpleGrantedAuthority("SCOPE_payment.write"));
+                }
+            }
+            return authorities;
+        });
+        return converter;
     }
 }

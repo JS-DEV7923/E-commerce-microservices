@@ -1,11 +1,13 @@
 package com.ecommerce.order.security;
 
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -18,6 +20,8 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -81,17 +85,43 @@ public class SecurityConfig {
     @ConditionalOnProperty(name = "app.security.enabled", havingValue = "true")
     JwtDecoder jwtDecoder(
             @Value("${app.security.jwt.issuer-uri}") String issuerUri,
-            @Value("${app.security.jwt.audience:order-service}") String expectedAudience) {
+            @Value("${app.security.jwt.audience:order-service}") String expectedAudience,
+            @Value("${app.security.jwt.provider:keycloak}") String provider,
+            @Value("${app.security.jwt.cognito-client-ids:}") String cognitoClientIds) {
 
-        // Validate signature, issuer, token lifetime and intended audience before
-        // Spring evaluates the role rules above.
+        // Discovery supplies the signing keys. The default validator checks the
+        // issuer and token lifetime for either provider.
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withIssuerLocation(issuerUri).build();
-        OAuth2TokenValidator<Jwt> audienceValidator = new JwtClaimValidator<List<String>>(
-                "aud",
-                audiences -> audiences != null && audiences.contains(expectedAudience));
+        OAuth2TokenValidator<Jwt> providerValidator;
+        if ("cognito".equalsIgnoreCase(provider)) {
+            // Cognito access tokens identify the app with client_id and may not
+            // contain aud. Reject ID tokens and clients outside our allowlist.
+            Set<String> allowedClients = Arrays.stream(cognitoClientIds.split(","))
+                    .map(String::trim)
+                    .filter(id -> !id.isEmpty())
+                    .collect(Collectors.toSet());
+            if (allowedClients.isEmpty()) {
+                throw new IllegalStateException("Cognito client IDs must be configured");
+            }
+            providerValidator = jwt -> {
+                String clientId = jwt.getClaimAsString("client_id");
+                if ("access".equals(jwt.getClaimAsString("token_use"))
+                        && clientId != null && allowedClients.contains(clientId)) {
+                    return OAuth2TokenValidatorResult.success();
+                }
+                return OAuth2TokenValidatorResult.failure(new OAuth2Error(
+                        "invalid_token", "Expected an access token from an approved Cognito client", null));
+            };
+        } else if ("keycloak".equalsIgnoreCase(provider)) {
+            // Keep the existing Keycloak audience check for local development.
+            providerValidator = new JwtClaimValidator<List<String>>(
+                    "aud", audiences -> audiences != null && audiences.contains(expectedAudience));
+        } else {
+            throw new IllegalStateException("Unsupported JWT provider: " + provider);
+        }
 
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
-                JwtValidators.createDefaultWithIssuer(issuerUri), audienceValidator));
+                JwtValidators.createDefaultWithIssuer(issuerUri), providerValidator));
         return decoder;
     }
 
