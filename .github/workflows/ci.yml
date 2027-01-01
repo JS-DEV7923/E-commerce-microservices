@@ -237,12 +237,65 @@ jobs:
             ghcr.io/js-dev7923/ecommerce-payment-service:latest
             ghcr.io/js-dev7923/ecommerce-payment-service:${{ github.sha }}
 
+  scan-images:
+    name: Scan ${{ matrix.service }} (${{ matrix.arch }})
+    runs-on: ubuntu-latest
+    needs: build-and-push
+    permissions:
+      contents: read
+      packages: read
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [product-service, inventory-service, order-service, payment-service]
+        arch: [amd64, arm64]
+    steps:
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Select the platform manifest so each scan examines the intended image.
+      - name: Resolve platform image digest
+        id: image
+        env:
+          IMAGE: ghcr.io/js-dev7923/ecommerce-${{ matrix.service }}
+          ARCH: ${{ matrix.arch }}
+          TAG: ${{ github.sha }}
+        run: |
+          DIGEST=$(docker buildx imagetools inspect --raw "${IMAGE}:${TAG}" |
+            jq -er --arg arch "$ARCH" '
+              [.manifests[] | select(.platform.os == "linux" and .platform.architecture == $arch) | .digest]
+              | if length == 1 then .[0] else error("Expected one platform manifest") end')
+          echo "ref=${IMAGE}@${DIGEST}" >> "$GITHUB_OUTPUT"
+
+      # Report findings for the first rollout. Scanner errors still fail the job.
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          scan-type: image
+          scan-ref: ${{ steps.image.outputs.ref }}
+          scanners: vuln
+          format: table
+          output: trivy-report.txt
+          exit-code: '0'
+
+      - name: Upload vulnerability report
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-${{ matrix.service }}-${{ matrix.arch }}
+          path: trivy-report.txt
+          if-no-files-found: error
+
   deploy-to-ec2:
     name: Deploy to AWS EC2
     runs-on: ubuntu-latest
 
     needs:
       - build-and-push
+      - scan-images
 
     permissions:
       contents: read
